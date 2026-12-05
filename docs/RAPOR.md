@@ -92,19 +92,36 @@
 
 ### 2.3 Karar Tablosu
 
-| Koşul / Eylem | K1 | K2 | K3 | K4 | ... |
-|---------------|----|----|----|----|-----|
-| **Koşul:** | | | | | |
-| **Eylem:** | | | | | |
-| Test ID | | | | | |
-| Sonuç | | | | | |
+| Koşul / Eylem | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 | K9 | K10 | K11 | K12 | K13 | K14 | K15 | KL-01 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Koşul 1:** Kaynak hesap mevcut mu? | E | E | E | E | E | E | E | E | E | E | E | **H** | E | E | E | E |
+| **Koşul 2:** Hedef hesap mevcut mu? | E | E | E | E | E | E | E | E | E | E | **H** | - | E | E | E | E |
+| **Koşul 3:** Kaynak ve hedef farklı mı? | E | E | E | **H** | E | E | E | E | E | E | - | - | E | E | E | E |
+| **Koşul 4:** Kaynak hesap `ACTIVE` mı? | E | **H** (FROZEN) | E | - | **H** (CLOSED) | E | E | E | E | E | - | - | E | E | E | E |
+| **Koşul 5:** Hedef hesap `ACTIVE` mı? | E | - | **H** (FROZEN) | - | - | **H** (CLOSED) | E | E | E | E | - | - | E | E | E | E |
+| **Koşul 6:** Tutar geçerli mi (`> 0`)? | E | - | - | - | - | - | E | E | **H** (`0.0`) | E (`0.01`) | - | - | E | E | E | - |
+| **Koşul 7:** Bakiye yeterli mi (`>= tutar`)? | E | - | - | - | - | - | **H** | E (`=bakiye`) | - | E | - | - | E | E (`100K`) | E | - |
+| **Eylem:** Beklenen Sonuç | Transfer onaylanır | `InvalidAccountStateException` | `InvalidAccountStateException` | `IllegalArgumentException` | `InvalidAccountStateException` | `InvalidAccountStateException` | `InsufficientBalanceException` | Transfer onaylanır (bakiye 0) | `IllegalArgumentException` | Transfer onaylanır | `AccountNotFoundException` | `AccountNotFoundException` | 2 hesapta `TRANSFER/SUCCESS` | Üst limit uygulanmaz, onaylanır | Günlük çekim limitini etkilemez | Reddedilen deneme limite eklenmez |
+| **Test ID** | KT-K01 | KT-K02 | KT-K03 | KT-K04 | KT-K05 | KT-K06 | KT-K07 | KT-K08 | KT-K09 | KT-K10 | KT-K11 | KT-K12 | KT-K13 | KT-K14 | KT-K15 | KL-01 |
+| **Sonuç** | ✔ | ✔ | ✘ (H-12) | ✘ (H-14) | ✔ | ✘ (H-13) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 
 ### 2.4 Durum Geçiş Tablosu
 
-| Test ID | Başlangıç Durumu | Olay | Beklenen Durum | Gerçekleşen Durum | Sonuç |
-|---------|------------------|------|----------------|-------------------|-------|
-| ST-01 | | | | | ✔ / ✘ |
-
+| Test ID | Başlangıç Durumu | Olay / Koşul | Beklenen Durum ve Sonuç | Gerçekleşen Durum ve Sonuç | Sonuç |
+|---------|------------------|--------------|-------------------------|----------------------------|-------|
+| ST-01 (`hesap_aktiftenDonduruldu`) | `ACTIVE` (250 TL) | `freezeAccount()` | `FROZEN`, bakiye 250.0 korunur | `FROZEN`, bakiye 250.0 korundu | ✔ |
+| ST-02 (`hesap_donduruldutanAktife`) | `FROZEN` (250 TL) | `unfreezeAccount()` | `ACTIVE`, bakiye 250.0 korunur | `ACTIVE`, bakiye 250.0 korundu | ✔ |
+| ST-03 (`hesap_aktiftenKapali`) | `ACTIVE` (0 TL) | `closeAccount()` `[bakiye == 0]` | `CLOSED` | `CLOSED` | ✔ |
+| ST-04 (`hesap_kapaliHesapYenidenAcilamaz`) | `CLOSED` (0 TL) | `unfreezeAccount()` | `InvalidAccountStateException`, durum `CLOSED` kalır | `InvalidAccountStateException` fırlatıldı, `CLOSED` kaldı | ✔ |
+| ST-05 (`hesap_dondurulmusHesapKapatma_bakiyeSifirsa`) | `FROZEN` (0 TL) | `closeAccount()` `[bakiye == 0]` | `CLOSED` | `CLOSED` | ✔ |
+| ST-06 (`hesap_aktifHesapDondurmaKaldirma_reddedilmeli`) | `ACTIVE` (100 TL) | `unfreezeAccount()` | `InvalidAccountStateException`, durum `ACTIVE` kalır | `InvalidAccountStateException` fırlatıldı, `ACTIVE` kaldı | ✔ |
+| ST-07 (`hesap_aktifHesapBakiyeliKapatma_reddedilmeli`) | `ACTIVE` (100 TL) | `closeAccount()` `[bakiye != 0]` | `InvalidAccountStateException`, durum `ACTIVE` kalır | İstisna fırlatılmadı, bakiyeli hesap kapatıldı (H-09) | ✘ |
+| ST-08 (`hesap_dondurulmusHesapTekrarDondurma_reddedilmeli`) | `FROZEN` (100 TL) | `freezeAccount()` | `InvalidAccountStateException`, durum `FROZEN` kalır | İstisna fırlatılmadı, tekrar dondurma kabul edildi (H-11) | ✘ |
+| ST-09 (`hesap_dondurulmusHesapBakiyeliKapatma_reddedilmeli`) | `FROZEN` (100 TL) | `closeAccount()` `[bakiye != 0]` | `InvalidAccountStateException`, durum `FROZEN` kalır | İstisna fırlatılmadı, bakiyeli dondurulmuş hesap kapatıldı (H-10) | ✘ |
+| ST-10 (`hesap_kapaliHesapDondurma_reddedilmeli`) | `CLOSED` (0 TL) | `freezeAccount()` | `InvalidAccountStateException`, durum `CLOSED` kalır | `InvalidAccountStateException` fırlatıldı, `CLOSED` kaldı | ✔ |
+| ST-11 (`hesap_kapaliHesapTekrarKapatma_reddedilmeli`) | `CLOSED` (0 TL) | `closeAccount()` | `InvalidAccountStateException`, durum `CLOSED` kalır | `InvalidAccountStateException` fırlatıldı, `CLOSED` kaldı | ✔ |
+| ST-12 (`hesap_dondurCozKapat_islemKaydiOlusturmaz`) | `ACTIVE` (0 TL) | `freeze` → `unfreeze` → `close` | İşlem geçmişi boş kalır | İşlem geçmişi boş döndü | ✔ |
+| ST-13 (`hesap_cozulenHesapta_islemYapilabilir`) | `FROZEN` (100 TL) | `unfreezeAccount()` → `deposit(50.0)` | Durum `ACTIVE`, bakiye 150.0 olur | Durum `ACTIVE`, bakiye 150.0 oldu | ✔ |
 ---
 
 ## 3. Beyaz Kutu Test Sonuçları
@@ -174,6 +191,12 @@
 | H-06 | Çekim tutarı bakiyeye eşit olduğunda (`amount == balance`) işlem reddediliyor | Sınır Değer Analizi (BVA) | Orta |
 | H-07 | PREMIUM hesapta tek seferde tam 20.000 TL çekim, günlük limit gerekçesiyle reddediliyor | Sınır Değer Analizi (BVA) | Orta |
 | H-08 | Negatif başlangıç bakiyesi (`-0.01` TL) ile hesap açılabiliyor | Sınır Değer Analizi (BVA) | Yüksek |
+| H-09 | Bakiyesi sıfır olmayan (`100.0` TL) `ACTIVE` durumdaki hesap kapatılabiliyor | Durum Geçiş Testi (ST) | Kritik |
+| H-10 | Bakiyesi sıfır olmayan (`100.0` TL) `FROZEN` durumdaki hesap kapatılabiliyor | Durum Geçiş Testi (ST) | Kritik |
+| H-11 | Zaten `FROZEN` durumda olan bir hesap tekrar `freezeAccount()` ile dondurulabiliyor | Durum Geçiş Testi (ST) | Düşük |
+| H-12 | Hedef hesabı `FROZEN` durumda olan transfer işlemi reddedilmiyor | Karar Tablosu Testi (KT) | Yüksek |
+| H-13 | Hedef hesabı `CLOSED` durumda olan transfer işlemi reddedilmiyor (kapalı hesaba para aktarılıyor) | Karar Tablosu Testi (KT) | Kritik |
+| H-14 | Kaynak ve hedef hesabın aynı olduğu (`source == target`) kendi kendine transfer işlemi reddedilmiyor | Karar Tablosu Testi (KT) | Orta |
 
 ### Hata Ayrıntıları
 
@@ -187,6 +210,12 @@
 | H-06 | R-3.4 | 1) STANDARD hesap aç (1000 TL). 2) `withdraw(no, 1000.0)` | Beklenen: kabul, bakiye 0.0. Gerçekleşen: `InsufficientBalanceException` ("Yetersiz bakiye"). 999.99 TL çekimi ise başarılı (BVA-10) | `withdraw_tamBakiye_cekilebilmeli` (BVA-05) |
 | H-07 | R-3.5, §3 | 1) PREMIUM hesap aç (30000 TL). 2) `withdraw(no, 20000.0)` | Beklenen: kabul, bakiye 10000.0. Gerçekleşen: `LimitExceededException` ("Günlük çekim limiti aşıldı: 20000.0 TL"). STANDARD'da tam 5.000 TL çekimi başarılı (BVA-13) | `withdraw_premiumGunlukLimit_20000TL` (BVA-17) |
 | H-08 | R-1.4, §7 (400) | `createAccount("Ali", "STANDARD", -0.01)` | Beklenen: `IllegalArgumentException` (400). Gerçekleşen: istisna yok, hesap açıldı | `createAccount_eksiBirKurusBaslangicBakiyesi_reddedilmeli` (BVA-20) |
+| H-09 | R-7.2 | 1) STANDARD hesap aç (100 TL). 2) `closeAccount(no)` | Beklenen: `InvalidAccountStateException` (409), durum `ACTIVE` kalır. Gerçekleşen: istisna yok, bakiyeli hesap `CLOSED` durumuna geçti | `hesap_aktifHesapBakiyeliKapatma_reddedilmeli` (ST-07) |
+| H-10 | R-7.2 | 1) STANDARD hesap aç (100 TL). 2) `freezeAccount(no)`. 3) `closeAccount(no)` | Beklenen: `InvalidAccountStateException` (409), durum `FROZEN` kalır. Gerçekleşen: istisna yok, bakiyeli hesap `CLOSED` durumuna geçti | `hesap_dondurulmusHesapBakiyeliKapatma_reddedilmeli` (ST-09) |
+| H-11 | R-5.1 | 1) STANDARD hesap aç (100 TL). 2) `freezeAccount(no)`. 3) Tekrar `freezeAccount(no)` | Beklenen: `InvalidAccountStateException` (409). Gerçekleşen: istisna yok, işlem tekrar onaylandı | `hesap_dondurulmusHesapTekrarDondurma_reddedilmeli` (ST-08) |
+| H-12 | R-4.3 | 1) Kaynak (1000 TL) ve hedef (100 TL) hesap aç. 2) Hedef hesabı dondur (`freezeAccount`). 3) `transfer(kaynak, hedef, 100.0)` | Beklenen: `InvalidAccountStateException` (409), bakiyeler değişmez. Gerçekleşen: istisna yok, dondurulmuş hesaba transfer gerçekleşti | `transfer_hedefDondurulmus_reddedilmeli` (KT-K03) |
+| H-13 | R-4.3 | 1) Kaynak (1000 TL) ve hedef (0 TL) hesap aç. 2) Hedef hesabı kapat (`closeAccount`). 3) `transfer(kaynak, hedef, 10.0)` | Beklenen: `InvalidAccountStateException` (409), bakiyeler değişmez. Gerçekleşen: istisna yok, kapalı hesaba para transfer edildi | `transfer_hedefKapali_reddedilmeli` (KT-K06) |
+| H-14 | R-4.4 | 1) STANDARD hesap aç (1000 TL). 2) `transfer(no, no, 100.0)` | Beklenen: `IllegalArgumentException` (400). Gerçekleşen: istisna yok, aynı hesaba iki adet `TRANSFER` kaydı oluşturuldu | `transfer_ayniHesap_reddedilmeli` (KT-K04) |
 
 ---
 

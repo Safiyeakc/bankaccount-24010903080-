@@ -674,52 +674,295 @@ class AccountServiceBlackBoxTest {
         bakiyeDogrula(5.01, no);
     }
 
-    // ===================== DURUM GEÇİŞ TESTLERİ =====================
+  // ===================== DURUM GEÇİŞ TESTLERİ =====================
 
     @Test
     void hesap_aktiftenDonduruldu() {
-        // TODO
+        // ST-01 | R-5.2: ACTIVE --freeze--> FROZEN, bakiye korunur
+        String no = hesapAc("STANDARD", 250.0);
+        accountService.freezeAccount(no);
+        durumDogrula(AccountStatus.FROZEN, no);
+        bakiyeDogrula(250.0, no);
     }
 
     @Test
     void hesap_donduruldutanAktife() {
-        // TODO
+        // ST-02 | R-6.2: FROZEN --unfreeze--> ACTIVE, bakiye korunur
+        String no = hesapAc("STANDARD", 250.0);
+        accountService.freezeAccount(no);
+        accountService.unfreezeAccount(no);
+        durumDogrula(AccountStatus.ACTIVE, no);
+        bakiyeDogrula(250.0, no);
     }
 
     @Test
     void hesap_aktiftenKapali() {
-        // TODO
+        // ST-03 | R-7.3: ACTIVE --close [bakiye=0]--> CLOSED
+        String no = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(no);
+        durumDogrula(AccountStatus.CLOSED, no);
     }
 
     @Test
     void hesap_kapaliHesapYenidenAcilamaz() {
-        // TODO
+        // ST-04 | R-6.1, R-7.4: CLOSED --unfreeze--> CLOSED (reddedilir)
+        String no = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(no);
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.unfreezeAccount(no));
+        durumDogrula(AccountStatus.CLOSED, no);
     }
 
     @Test
     void hesap_dondurulmusHesapKapatma_bakiyeSifirsa() {
-        // TODO
+        // ST-05 | R-7.1, R-7.3: FROZEN --close [bakiye=0]--> CLOSED
+        String no = hesapAc("STANDARD", 0.0);
+        accountService.freezeAccount(no);
+        accountService.closeAccount(no);
+        durumDogrula(AccountStatus.CLOSED, no);
+    }
+
+    // --- Eklenen durum geçiş testleri (§4.2 tablosunun kalan satırları ve §4.3) ---
+
+    @Test
+    void hesap_aktifHesapDondurmaKaldirma_reddedilmeli() {
+        // ST-06 | R-6.1: ACTIVE --unfreeze--> ACTIVE (reddedilir)
+        String no = hesapAc("STANDARD", 100.0);
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.unfreezeAccount(no));
+        durumDogrula(AccountStatus.ACTIVE, no);
+    }
+
+    @Test
+    @Tag("hata")
+    void hesap_aktifHesapBakiyeliKapatma_reddedilmeli() {
+        // ST-07 | R-7.2: ACTIVE --close [bakiye!=0]--> ACTIVE (reddedilir)
+        String no = hesapAc("STANDARD", 100.0);
+        assertThrows(InvalidAccountStateException.class, () -> accountService.closeAccount(no));
+        durumDogrula(AccountStatus.ACTIVE, no);
+        bakiyeDogrula(100.0, no);
+    }
+
+    @Test
+    @Tag("hata")
+    void hesap_dondurulmusHesapTekrarDondurma_reddedilmeli() {
+        // ST-08 | R-5.1: FROZEN --freeze--> FROZEN (reddedilir)
+        String no = hesapAc("STANDARD", 100.0);
+        accountService.freezeAccount(no);
+        assertThrows(InvalidAccountStateException.class, () -> accountService.freezeAccount(no));
+        durumDogrula(AccountStatus.FROZEN, no);
+    }
+
+    @Test
+    @Tag("hata")
+    void hesap_dondurulmusHesapBakiyeliKapatma_reddedilmeli() {
+        // ST-09 | R-7.2: FROZEN --close [bakiye!=0]--> FROZEN (reddedilir)
+        String no = hesapAc("STANDARD", 100.0);
+        accountService.freezeAccount(no);
+        assertThrows(InvalidAccountStateException.class, () -> accountService.closeAccount(no));
+        durumDogrula(AccountStatus.FROZEN, no);
+        bakiyeDogrula(100.0, no);
+    }
+
+    @Test
+    void hesap_kapaliHesapDondurma_reddedilmeli() {
+        // ST-10 | R-5.1: CLOSED --freeze--> CLOSED (reddedilir)
+        String no = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(no);
+        assertThrows(InvalidAccountStateException.class, () -> accountService.freezeAccount(no));
+        durumDogrula(AccountStatus.CLOSED, no);
+    }
+
+    @Test
+    void hesap_kapaliHesapTekrarKapatma_reddedilmeli() {
+        // ST-11 | R-7.1: CLOSED --close--> CLOSED (reddedilir)
+        String no = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(no);
+        assertThrows(InvalidAccountStateException.class, () -> accountService.closeAccount(no));
+        durumDogrula(AccountStatus.CLOSED, no);
+    }
+
+    @Test
+    void hesap_dondurCozKapat_islemKaydiOlusturmaz() {
+        // ST-12 | §6: dondurma / çözme / kapatma işlem kaydı üretmez
+        String no = hesapAc("STANDARD", 0.0);
+        accountService.freezeAccount(no);
+        accountService.unfreezeAccount(no);
+        accountService.closeAccount(no);
+        assertTrue(gecmis(no).isEmpty());
+    }
+
+    @Test
+    void hesap_cozulenHesapta_islemYapilabilir() {
+        // ST-13 | §4.3, R-6.2: FROZEN --unfreeze--> ACTIVE sonrası deposit tekrar çalışır
+        String no = hesapAc("STANDARD", 100.0);
+        accountService.freezeAccount(no);
+        accountService.unfreezeAccount(no);
+        accountService.deposit(no, 50.0);
+        bakiyeDogrula(150.0, no);
     }
 
     // ===================== KARAR TABLOSU — Transfer kuralları =====================
 
     @Test
     void transfer_ikisiDeAktif_basarili() {
-        // TODO
+        // KT-K01 | R-4.6: kaynak ACTIVE, hedef ACTIVE, farklı hesap, bakiye yeterli -> başarılı
+        String kaynak = hesapAc("STANDARD", 1000.0);
+        String hedef = hesapAc("STANDARD", 100.0);
+        accountService.transfer(kaynak, hedef, 250.0);
+        bakiyeDogrula(750.0, kaynak);
+        bakiyeDogrula(350.0, hedef);
     }
 
     @Test
     void transfer_kaynakDondurulmus_reddedilmeli() {
-        // TODO
+        // KT-K02 | R-4.3: kaynak FROZEN -> red
+        String kaynak = hesapAc("STANDARD", 1000.0);
+        String hedef = hesapAc("STANDARD", 100.0);
+        accountService.freezeAccount(kaynak);
+        transferReddedilmeli(kaynak, hedef, 100.0, InvalidAccountStateException.class);
     }
 
     @Test
+    @Tag("hata")
     void transfer_hedefDondurulmus_reddedilmeli() {
-        // TODO
+        // KT-K03 | R-4.3: hedef FROZEN -> red
+        String kaynak = hesapAc("STANDARD", 1000.0);
+        String hedef = hesapAc("STANDARD", 100.0);
+        accountService.freezeAccount(hedef);
+        transferReddedilmeli(kaynak, hedef, 100.0, InvalidAccountStateException.class);
     }
 
     @Test
+    @Tag("hata")
     void transfer_ayniHesap_reddedilmeli() {
-        // TODO
+        // KT-K04 | R-4.4: kaynak = hedef -> red
+        String no = hesapAc("STANDARD", 1000.0);
+        transferReddedilmeli(no, no, 100.0, GECERSIZ_GIRDI);
+    }
+
+    // --- Eklenen karar tablosu kuralları ---
+
+    @Test
+    void transfer_kaynakKapali_reddedilmeli() {
+        // KT-K05 | R-4.3: kaynak CLOSED -> red
+        String kaynak = hesapAc("STANDARD", 0.0);
+        String hedef = hesapAc("STANDARD", 100.0);
+        accountService.closeAccount(kaynak);
+        transferReddedilmeli(kaynak, hedef, 10.0, InvalidAccountStateException.class);
+    }
+
+    @Test
+    @Tag("hata")
+    void transfer_hedefKapali_reddedilmeli() {
+        // KT-K06 | R-4.3: hedef CLOSED -> red
+        String kaynak = hesapAc("STANDARD", 1000.0);
+        String hedef = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(hedef);
+        transferReddedilmeli(kaynak, hedef, 10.0, InvalidAccountStateException.class);
+    }
+
+    @Test
+    void transfer_yetersizBakiye_reddedilmeli() {
+        // KT-K07 | R-4.5: bakiye < tutar -> red
+        String kaynak = hesapAc("STANDARD", 100.0);
+        String hedef = hesapAc("STANDARD", 0.0);
+        transferReddedilmeli(kaynak, hedef, 100.01, InsufficientBalanceException.class);
+    }
+
+    @Test
+    void transfer_tamBakiye_basarili() {
+        // KT-K08 | R-4.5: tutar = bakiye -> başarılı (kapsayıcı)
+        String kaynak = hesapAc("STANDARD", 100.0);
+        String hedef = hesapAc("STANDARD", 0.0);
+        accountService.transfer(kaynak, hedef, 100.0);
+        bakiyeDogrula(0.0, kaynak);
+        bakiyeDogrula(100.0, hedef);
+    }
+
+    @Test
+    void transfer_sifirTutar_reddedilmeli() {
+        // KT-K09 | R-4.1: tutar <= 0 (sınır = 0) -> red
+        String kaynak = hesapAc("STANDARD", 100.0);
+        String hedef = hesapAc("STANDARD", 0.0);
+        transferReddedilmeli(kaynak, hedef, 0.0, GECERSIZ_GIRDI);
+    }
+
+    @Test
+    void transfer_birKurus_basarili() {
+        // KT-K10 | R-4.1: sınırın hemen üstü = 0,01 -> başarılı
+        String kaynak = hesapAc("STANDARD", 100.0);
+        String hedef = hesapAc("STANDARD", 0.0);
+        accountService.transfer(kaynak, hedef, 0.01);
+        bakiyeDogrula(99.99, kaynak);
+        bakiyeDogrula(0.01, hedef);
+    }
+
+    @Test
+    void transfer_olmayanHedef_reddedilmeli() {
+        // KT-K11 | R-4.2: hedef hesap yok -> red, kaynak bakiyesi değişmez
+        String kaynak = hesapAc("STANDARD", 100.0);
+        assertThrows(AccountNotFoundException.class,
+                () -> accountService.transfer(kaynak, OLMAYAN_HESAP, 10.0));
+        bakiyeDogrula(100.0, kaynak);
+    }
+
+    @Test
+    void transfer_olmayanKaynak_reddedilmeli() {
+        // KT-K12 | R-4.2: kaynak hesap yok -> red, hedef bakiyesi değişmez
+        String hedef = hesapAc("STANDARD", 100.0);
+        assertThrows(AccountNotFoundException.class,
+                () -> accountService.transfer(OLMAYAN_HESAP, hedef, 10.0));
+        bakiyeDogrula(100.0, hedef);
+    }
+
+    @Test
+    void transfer_basarili_ikiHesapIcinKayitOlusur() {
+        // KT-K13 | R-4.7: her iki hesap için TRANSFER/SUCCESS kaydı, balanceAfter = yeni bakiye
+        String kaynak = hesapAc("STANDARD", 1000.0);
+        String hedef = hesapAc("STANDARD", 100.0);
+        accountService.transfer(kaynak, hedef, 250.0);
+        assertEquals(1, kayitSayisi(kaynak, TransactionType.TRANSFER, TransactionStatus.SUCCESS));
+        assertEquals(1, kayitSayisi(hedef, TransactionType.TRANSFER, TransactionStatus.SUCCESS));
+        assertEquals(750.0, ilkKayit(kaynak, TransactionType.TRANSFER,
+                TransactionStatus.SUCCESS).getBalanceAfter(), TOLERANS);
+        assertEquals(350.0, ilkKayit(hedef, TransactionType.TRANSFER,
+                TransactionStatus.SUCCESS).getBalanceAfter(), TOLERANS);
+    }
+
+    @Test
+    void transfer_ustLimitYok_100000TL() {
+        // KT-K14 | R-4.8: transfer için ayrı limit yok (yatırma limitleri uygulanmaz)
+        String kaynak = hesapAc("PREMIUM", 100000.0);
+        String hedef = hesapAc("STANDARD", 0.0);
+        accountService.transfer(kaynak, hedef, 100000.0);
+        bakiyeDogrula(0.0, kaynak);
+        bakiyeDogrula(100000.0, hedef);
+    }
+
+    @Test
+    void transfer_gunlukCekimLimitineDahilDegil() {
+        // KT-K15 | R-4.8: 5.000 TL transfer sonrası 5.000 TL çekim hâlâ yapılabilmeli
+        // (bakiye 10.000,01: tam bakiye çekimi - BVA-05 - bu testi etkilemesin)
+        String kaynak = hesapAc("STANDARD", 10000.01);
+        String hedef = hesapAc("STANDARD", 0.0);
+        accountService.transfer(kaynak, hedef, 5000.0);
+        accountService.withdraw(kaynak, 5000.0);
+        bakiyeDogrula(0.01, kaynak);
+    }
+
+    // ================= KARAR TABLOSU — Limit kuralları (hesap türü x tutar) =================
+    // Tablonun hücreleri BVA-03/04/08/09/13/14/17/18 ile kapsanır; burada yalnızca
+    // "hangi işlemler limite dahil edilir" kuralı (§3) test edilir.
+
+    @Test
+    void withdraw_basarisizDeneme_gunlukLimiteDahilDegil() {
+        // KL-01 | §3: reddedilen deneme limite dahil edilmez
+        // (3.000 + red 2.000,01 + 2.000 = 5.000)
+        String no = hesapAc("STANDARD", 10000.0);
+        accountService.withdraw(no, 3000.0);
+        cekimReddedilmeli(no, 2000.01, LimitExceededException.class);
+        accountService.withdraw(no, 2000.0);
+        bakiyeDogrula(5000.0, no);
     }
 }
