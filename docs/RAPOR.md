@@ -68,7 +68,27 @@
 
 | Test ID | Değişken | Sınır | Test Değeri | Beklenen | Gerçekleşen | Sonuç |
 |---------|----------|-------|-------------|----------|-------------|-------|
-| BVA-01 | | | | | | ✔ / ✘ |
+| BVA-01 (`deposit_sifirTL_sinirDegeri`) | `amount` (yatırma) | Alt sınır: 0 | `0.0` (STANDARD, bakiye 100) | `IllegalArgumentException`, bakiye 100.0 kalır | İstisna fırlatılmadı, 0 TL yatırma kabul edildi (H-01) | ✘ |
+| BVA-02 (`deposit_birKurus_minimumGecerli`) | `amount` (yatırma) | Alt sınırın hemen üstü | `0.01` | Kabul, bakiye 100.01 | Bakiye 100.01 oldu | ✔ |
+| BVA-03 (`deposit_standartMaksimum_10000TL`) | `amount`, STANDARD yatırma limiti | Üst sınır: 10.000,00 (kapsayıcı) | `10000.0` | Kabul, bakiye 10000.0 | Bakiye 10000.0 oldu | ✔ |
+| BVA-04 (`deposit_standartMaksimumuAsan_10001TL`) | `amount`, STANDARD yatırma limiti | Üst sınır: 10.000,00 | `10000.01` | `LimitExceededException`, bakiye değişmez | `LimitExceededException` fırlatıldı, bakiye korundu | ✔ |
+| BVA-05 (`withdraw_tamBakiye_cekilebilmeli`) | `amount` (çekim) | Bakiye (1000,00) | `1000.0` (= bakiye) | Kabul, bakiye 0.0 olur | `InsufficientBalanceException` fırlatıldı (H-06) | ✘ |
+| BVA-06 (`withdraw_bakiyedenFazla_reddedilmeli`) | `amount` (çekim) | Bakiye (1000,00) | `1000.01` | `InsufficientBalanceException`, bakiye 1000.0 kalır | `InsufficientBalanceException` fırlatıldı, bakiye korundu | ✔ |
+| BVA-07 (`deposit_standartMaksimumunAlti_9999_99TL`) | `amount`, STANDARD yatırma limiti | Üst sınırın hemen altı | `9999.99` | Kabul, bakiye 9999.99 | Bakiye 9999.99 oldu | ✔ |
+| BVA-08 (`deposit_premiumMaksimum_50000TL`) | `amount`, PREMIUM yatırma limiti | Üst sınır: 50.000,00 | `50000.0` | Kabul, bakiye 50000.0 | Bakiye 50000.0 oldu | ✔ |
+| BVA-09 (`deposit_premiumMaksimumuAsan_50000_01TL`) | `amount`, PREMIUM yatırma limiti | Üst sınır: 50.000,00 | `50000.01` | `LimitExceededException`, bakiye değişmez | `LimitExceededException` fırlatıldı, bakiye korundu | ✔ |
+| BVA-10 (`withdraw_bakiyedenBirKurusAz_cekilebilmeli`) | `amount` (çekim) | Bakiyenin hemen altı | `999.99` (bakiye 1000) | Kabul, kalan 0.01 | Bakiye 0.01 oldu | ✔ |
+| BVA-11 (`withdraw_sifirTL_reddedilmeli`) | `amount` (çekim) | Alt sınır: 0 | `0.0` | `IllegalArgumentException`, bakiye değişmez | `IllegalArgumentException` fırlatıldı | ✔ |
+| BVA-12 (`withdraw_birKurus_minimumGecerli`) | `amount` (çekim) | Alt sınırın hemen üstü | `0.01` | Kabul, bakiye 999.99 | Bakiye 999.99 oldu | ✔ |
+| BVA-13 (`withdraw_standartGunlukLimit_5000TL`) | `amount`, STANDARD günlük çekim limiti | 5.000,00 (kapsayıcı) | `5000.0` (tek çekim) | Kabul, bakiye 5000.0 | Bakiye 5000.0 oldu | ✔ |
+| BVA-14 (`withdraw_standartGunlukLimitiAsan_5000_01TL`) | `amount`, STANDARD günlük çekim limiti | 5.000,00 | `5000.01` | `LimitExceededException`, bakiye değişmez | `LimitExceededException` fırlatıldı, bakiye korundu | ✔ |
+| BVA-15 (`withdraw_standartGunlukToplamTamLimit_kabul`) | Günlük çekim toplamı, STANDARD | 5.000,00 | `4999.99` + `0.01` (toplam 5000.00) | İkinci çekim kabul, bakiye 5000.0 | Bakiye 5000.0 oldu | ✔ |
+| BVA-16 (`withdraw_standartGunlukToplamLimiteBirKurusAsar_reddedilmeli`) | Günlük çekim toplamı, STANDARD | 5.000,00 | `4999.99` + `0.02` (toplam 5000.01) | İkinci çekim `LimitExceededException`, bakiye değişmez | `LimitExceededException` fırlatıldı, bakiye korundu | ✔ |
+| BVA-17 (`withdraw_premiumGunlukLimit_20000TL`) | `amount`, PREMIUM günlük çekim limiti | 20.000,00 (kapsayıcı) | `20000.0` (bakiye 30000) | Kabul, bakiye 10000.0 | `LimitExceededException`: "Günlük çekim limiti aşıldı: 20000.0 TL" (H-07) | ✘ |
+| BVA-18 (`withdraw_premiumGunlukLimitiAsan_20000_01TL`) | `amount`, PREMIUM günlük çekim limiti | 20.000,00 | `20000.01` | `LimitExceededException`, bakiye değişmez | `LimitExceededException` fırlatıldı, bakiye korundu | ✔ |
+| BVA-19 (`createAccount_sifirBaslangicBakiyesi_kabul`) | `initialBalance` | Alt sınır: 0 | `0.0` | Hesap açılır, bakiye 0.0 | Bakiye 0.0 ile açıldı | ✔ |
+| BVA-20 (`createAccount_eksiBirKurusBaslangicBakiyesi_reddedilmeli`) | `initialBalance` | Alt sınırın hemen altı | `-0.01` | `IllegalArgumentException` | İstisna fırlatılmadı, negatif başlangıç bakiyesi kabul edildi (H-08) | ✘ |
+| BVA-21 (`interest_kurusYuvarlama_yarimYukari`) | Aylık faiz tutarı (kuruş yuvarlama) | 0,01 TL (faiz 0,0125 → 0,01) | STANDARD, bakiye `5.00` | Faiz 0.01, bakiye 5.01 | Faiz kuruş kısmı kaybolarak bakiye 5.0 kaldı (H-04) | ✘ |
 
 ### 2.3 Karar Tablosu
 
@@ -151,9 +171,22 @@
 | H-03 | Kapalı (`CLOSED`) hesaptan çekimde durum kontrolü yerine önce yetersiz bakiye hatası veriliyor | Denklik Sınıfı Bölümleme (EP) | Orta |
 | H-04 | Aylık faiz hesaplamasında ondalık (kuruş) kısmı yuvarlanmak yerine tam sayıya kesiliyor | Denklik Sınıfı Bölümleme (EP) | Kritik |
 | H-05 | Reddedilen para yatırma ve para çekme denemelerinde `FAILED` işlem kaydı oluşturulmuyor | Denklik Sınıfı Bölümleme (EP) | Düşük |
+| H-06 | Çekim tutarı bakiyeye eşit olduğunda (`amount == balance`) işlem reddediliyor | Sınır Değer Analizi (BVA) | Orta |
+| H-07 | PREMIUM hesapta tek seferde tam 20.000 TL çekim, günlük limit gerekçesiyle reddediliyor | Sınır Değer Analizi (BVA) | Orta |
+| H-08 | Negatif başlangıç bakiyesi (`-0.01` TL) ile hesap açılabiliyor | Sınır Değer Analizi (BVA) | Yüksek |
 
-> Her hata için: ilgili gereksinim kodu (örn. R-3.4), hatayı yakalayan test metodu ve
-> beklenen / gerçekleşen davranışı belirtin.
+### Hata Ayrıntıları
+
+| Hata No | İhlal Edilen Gereksinim | Yeniden Üretme Adımları | Beklenen / Gerçekleşen | Yakalayan Test |
+|---------|-------------------------|-------------------------|------------------------|----------------|
+| H-01 | R-2.2 | 1) STANDARD hesap aç (100 TL). 2) `deposit(no, 0.0)` | Beklenen: `IllegalArgumentException` (400), bakiye 100.0. Gerçekleşen: istisna yok, 0 TL yatırma kabul edildi, `DEPOSIT` kaydı oluştu | `deposit_sifirMiktar_reddedilmeli` (EP-02), `deposit_sifirTL_sinirDegeri` (BVA-01) |
+| H-02 | R-3.3, §4.3 | 1) STANDARD hesap aç (1000 TL). 2) `freezeAccount(no)`. 3) `withdraw(no, 100.0)` | Beklenen: `InvalidAccountStateException` (409), bakiye 1000.0. Gerçekleşen: istisna yok, çekim gerçekleşti | `withdraw_dondurulmusHesap_reddedilmeli` (EP-10); `withdraw_dondurulmusHesap_failedKaydiOlusur` (EP-29) aynı nedenle kırılıyor |
+| H-03 | R-3.3, §7 (409) | 1) STANDARD hesap aç (0 TL). 2) `closeAccount(no)`. 3) `withdraw(no, 100.0)` | Beklenen: `InvalidAccountStateException` (409). Gerçekleşen: `InsufficientBalanceException` (422) | `withdraw_kapaliHesap_reddedilmeli` (EP-11) |
+| H-04 | R-8.3, R-8.4 | 1) STANDARD hesap aç (1000 TL). 2) `calculateInterest(no)`. Aynısını PREMIUM 1000 TL ve STANDARD 5 TL ile tekrarla | Beklenen: faiz 2.50 / 4.17 / 0.01, bakiye 1002.50 / 1004.17 / 5.01. Gerçekleşen: faiz 2.0 / 4.0 / 0.0, bakiye 1002.0 / 1004.0 / 5.0 | `interest_standard1000_1002_50` (EP-32), `interest_premium1000_1004_17` (EP-33), `interest_interestKaydiOlusur` (EP-37), `interest_kurusYuvarlama_yarimYukari` (BVA-21) |
+| H-05 | R-2.7, R-3.8 | 1) STANDARD hesap aç. 2) Reddedilecek bir işlem yap (negatif tutarlı yatırma, dondurulmuş hesaba yatırma, limit üstü yatırma, bakiyeyi aşan çekim). 3) `getTransactionHistory(no)` | Beklenen: 1 adet `FAILED` kaydı. Gerçekleşen: 0 kayıt | `deposit_gecersizTutar_failedKaydiOlusur` (EP-23), `deposit_dondurulmusHesap_failedKaydiOlusur` (EP-24), `deposit_limitAsimi_failedKaydiOlusur` (EP-25), `withdraw_yetersizBakiye_failedKaydiOlusur` (EP-28); `history_successVeFailedBirlikteDoner` (EP-38) destekleyici (R-9.2) |
+| H-06 | R-3.4 | 1) STANDARD hesap aç (1000 TL). 2) `withdraw(no, 1000.0)` | Beklenen: kabul, bakiye 0.0. Gerçekleşen: `InsufficientBalanceException` ("Yetersiz bakiye"). 999.99 TL çekimi ise başarılı (BVA-10) | `withdraw_tamBakiye_cekilebilmeli` (BVA-05) |
+| H-07 | R-3.5, §3 | 1) PREMIUM hesap aç (30000 TL). 2) `withdraw(no, 20000.0)` | Beklenen: kabul, bakiye 10000.0. Gerçekleşen: `LimitExceededException` ("Günlük çekim limiti aşıldı: 20000.0 TL"). STANDARD'da tam 5.000 TL çekimi başarılı (BVA-13) | `withdraw_premiumGunlukLimit_20000TL` (BVA-17) |
+| H-08 | R-1.4, §7 (400) | `createAccount("Ali", "STANDARD", -0.01)` | Beklenen: `IllegalArgumentException` (400). Gerçekleşen: istisna yok, hesap açıldı | `createAccount_eksiBirKurusBaslangicBakiyesi_reddedilmeli` (BVA-20) |
 
 ---
 

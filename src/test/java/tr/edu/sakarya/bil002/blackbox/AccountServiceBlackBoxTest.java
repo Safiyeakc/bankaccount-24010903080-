@@ -505,36 +505,173 @@ class AccountServiceBlackBoxTest {
         assertTrue(gecmis(kapali).isEmpty());
     }
 
-    // ===================== BVA TESTLERİ — Sınır Değer Analizi =====================
+        // ===================== BVA TESTLERİ — Sınır Değer Analizi =====================
 
     @Test
+    @Tag("hata")
     void deposit_sifirTL_sinirDegeri() {
-        // TODO
+        // BVA-01 | R-2.2: sınır = 0 -> reddedilmeli
+        String no = hesapAc("STANDARD", 100.0);
+        yatirmaReddedilmeli(no, 0.0, GECERSIZ_GIRDI);
     }
 
     @Test
     void deposit_birKurus_minimumGecerli() {
-        // TODO
+        // BVA-02 | R-2.2: sınırın hemen üstü = 0,01 -> kabul
+        String no = hesapAc("STANDARD", 100.0);
+        accountService.deposit(no, 0.01);
+        bakiyeDogrula(100.01, no);
     }
 
     @Test
     void deposit_standartMaksimum_10000TL() {
-        // TODO
+        // BVA-03 | R-2.4: STANDARD üst sınır = 10.000,00 -> kabul (kapsayıcı)
+        String no = hesapAc("STANDARD", 0.0);
+        accountService.deposit(no, 10000.0);
+        bakiyeDogrula(10000.0, no);
     }
 
     @Test
     void deposit_standartMaksimumuAsan_10001TL() {
-        // TODO
+        // BVA-04 | R-2.4: STANDARD sınırın üstü = 10.000,01 -> red
+        String no = hesapAc("STANDARD", 0.0);
+        yatirmaReddedilmeli(no, 10000.01, LimitExceededException.class);
     }
 
     @Test
+    @Tag("hata")
     void withdraw_tamBakiye_cekilebilmeli() {
-        // TODO
+        // BVA-05 | R-3.4: tutar = bakiye -> kabul, bakiye 0 olur
+        String no = hesapAc("STANDARD", 1000.0);
+        accountService.withdraw(no, 1000.0);
+        bakiyeDogrula(0.0, no);
     }
 
     @Test
     void withdraw_bakiyedenFazla_reddedilmeli() {
-        // TODO
+        // BVA-06 | R-3.4: tutar = bakiye + 0,01 -> red
+        String no = hesapAc("STANDARD", 1000.0);
+        cekimReddedilmeli(no, 1000.01, InsufficientBalanceException.class);
+    }
+
+    // --- Eklenen BVA testleri ---
+
+    @Test
+    void deposit_standartMaksimumunAlti_9999_99TL() {
+        // BVA-07 | R-2.4: STANDARD sınırın hemen altı = 9.999,99 -> kabul
+        String no = hesapAc("STANDARD", 0.0);
+        accountService.deposit(no, 9999.99);
+        bakiyeDogrula(9999.99, no);
+    }
+
+    @Test
+    void deposit_premiumMaksimum_50000TL() {
+        // BVA-08 | R-2.4: PREMIUM üst sınır = 50.000,00 -> kabul
+        String no = hesapAc("PREMIUM", 0.0);
+        accountService.deposit(no, 50000.0);
+        bakiyeDogrula(50000.0, no);
+    }
+
+    @Test
+    void deposit_premiumMaksimumuAsan_50000_01TL() {
+        // BVA-09 | R-2.4: PREMIUM sınırın üstü = 50.000,01 -> red
+        String no = hesapAc("PREMIUM", 0.0);
+        yatirmaReddedilmeli(no, 50000.01, LimitExceededException.class);
+    }
+
+    @Test
+    void withdraw_bakiyedenBirKurusAz_cekilebilmeli() {
+        // BVA-10 | R-3.4: tutar = bakiye - 0,01 -> kabul, kalan 0,01
+        String no = hesapAc("STANDARD", 1000.0);
+        accountService.withdraw(no, 999.99);
+        bakiyeDogrula(0.01, no);
+    }
+
+    @Test
+    void withdraw_sifirTL_reddedilmeli() {
+        // BVA-11 | R-3.2: sınır = 0 -> red
+        String no = hesapAc("STANDARD", 1000.0);
+        cekimReddedilmeli(no, 0.0, GECERSIZ_GIRDI);
+    }
+
+    @Test
+    void withdraw_birKurus_minimumGecerli() {
+        // BVA-12 | R-3.2: sınırın hemen üstü = 0,01 -> kabul
+        String no = hesapAc("STANDARD", 1000.0);
+        accountService.withdraw(no, 0.01);
+        bakiyeDogrula(999.99, no);
+    }
+
+    @Test
+    void withdraw_standartGunlukLimit_5000TL() {
+        // BVA-13 | R-3.5: STANDARD tek çekim = 5.000,00 -> kabul (kapsayıcı)
+        String no = hesapAc("STANDARD", 10000.0);
+        accountService.withdraw(no, 5000.0);
+        bakiyeDogrula(5000.0, no);
+    }
+
+    @Test
+    void withdraw_standartGunlukLimitiAsan_5000_01TL() {
+        // BVA-14 | R-3.5: STANDARD tek çekim 5.000,01 -> red
+        String no = hesapAc("STANDARD", 10000.0);
+        cekimReddedilmeli(no, 5000.01, LimitExceededException.class);
+    }
+
+    @Test
+    void withdraw_standartGunlukToplamTamLimit_kabul() {
+        // BVA-15 | R-3.5: 4.999,99 + 0,01 = 5.000,00 -> ikinci çekim kabul
+        String no = hesapAc("STANDARD", 10000.0);
+        accountService.withdraw(no, 4999.99);
+        accountService.withdraw(no, 0.01);
+        bakiyeDogrula(5000.0, no);
+    }
+
+    @Test
+    void withdraw_standartGunlukToplamLimiteBirKurusAsar_reddedilmeli() {
+        // BVA-16 | R-3.5: 4.999,99 + 0,02 = 5.000,01 -> ikinci çekim red
+        String no = hesapAc("STANDARD", 10000.0);
+        accountService.withdraw(no, 4999.99);
+        cekimReddedilmeli(no, 0.02, LimitExceededException.class);
+    }
+
+    @Test
+    @Tag("hata")
+    void withdraw_premiumGunlukLimit_20000TL() {
+        // BVA-17 | R-3.5: PREMIUM tek çekim = 20.000,00 -> kabul
+        String no = hesapAc("PREMIUM", 30000.0);
+        accountService.withdraw(no, 20000.0);
+        bakiyeDogrula(10000.0, no);
+    }
+
+    @Test
+    void withdraw_premiumGunlukLimitiAsan_20000_01TL() {
+        // BVA-18 | R-3.5: PREMIUM tek çekim 20.000,01 -> red
+        String no = hesapAc("PREMIUM", 30000.0);
+        cekimReddedilmeli(no, 20000.01, LimitExceededException.class);
+    }
+
+    @Test
+    void createAccount_sifirBaslangicBakiyesi_kabul() {
+        // BVA-19 | R-1.4: sınır = 0 -> kabul
+        String no = hesapAc("STANDARD", 0.0);
+        bakiyeDogrula(0.0, no);
+    }
+
+    @Test
+    @Tag("hata")
+    void createAccount_eksiBirKurusBaslangicBakiyesi_reddedilmeli() {
+        // BVA-20 | R-1.4: sınırın hemen altı = -0,01 -> red
+        assertThrows(GECERSIZ_GIRDI,
+                () -> accountService.createAccount("Ali", "STANDARD", -0.01));
+    }
+
+    @Test
+    @Tag("hata")
+    void interest_kurusYuvarlama_yarimYukari() {
+        // BVA-21 | R-8.3: STANDARD 5,00 -> faiz 0,0125 -> 0,01 -> 5,01
+        String no = hesapAc("STANDARD", 5.0);
+        accountService.calculateInterest(no);
+        bakiyeDogrula(5.01, no);
     }
 
     // ===================== DURUM GEÇİŞ TESTLERİ =====================
