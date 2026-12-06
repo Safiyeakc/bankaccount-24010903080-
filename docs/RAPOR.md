@@ -207,11 +207,75 @@ Yukarıdaki JaCoCo raporunda görüldüğü üzere, beyaz kutu testleri sonrası
 ## 4. TDD Uygulaması
 (Hangi özellik için, nasıl uygulandı)
 
-- **Özellik:**
-- **Kırmızı (Red):** Yazılan başarısız test ve hata çıktısı
-- **Yeşil (Green):** Testi geçiren en küçük kod değişikliği
-- **Yeniden düzenleme (Refactor):** Yapılan iyileştirme
-- **İlgili commit'ler:**
+**Özellik:** Hesap özeti — `GET /api/accounts/{accountNumber}/summary`. Bir hesabın toplam yatırılan tutarını, toplam çekilen tutarını ve işlem sayısını döndürür. Mevcut kasıtlı hatalardan hiçbiri düzeltilmemiş, yalnızca yeni bir özellik eklenmiştir.
+
+**Özelliğin kuralları:**
+
+| Alan | Kural |
+|------|-------|
+| `totalDeposited` | Yalnızca `SUCCESS` durumundaki `DEPOSIT` işlemlerinin toplamı |
+| `totalWithdrawn` | Yalnızca `SUCCESS` durumundaki `WITHDRAWAL` işlemlerinin toplamı |
+| `transactionCount` | Hesabın tüm `SUCCESS` işlemlerinin sayısı (transfer ve faiz dahil) |
+| Transfer / faiz | Yatırılan ve çekilen toplamlarına girmez, yalnızca işlem sayısına dahildir |
+| Hesap yoksa | 404 Not Found (R-9.1 ve R-10.2 ile tutarlı) |
+| Dondurulmuş / kapalı hesap | Sorgulanabilir (R-9.4: hesap durumu sorgulamayı engellemez) |
+
+Yanıt örneği:
+
+```json
+{ "accountNumber": "8583593759", "totalDeposited": 1500.0, "totalWithdrawn": 200.0, "transactionCount": 3 }
+```
+
+### Kırmızı (Red)
+
+**Test sınıfı:** `src/test/java/tr/edu/sakarya/bil002/tdd/AccountSummaryTddTest.java` (6 test, MockMvc ile). Her test yeni hesap açar, sabit hesap numarasına güvenmez.
+
+| # | Test metodu | Doğruladığı kural |
+|---|-------------|-------------------|
+| 1 | `summary_islemsizHesap_sifirDegerlerDonmeli` | İşlemsiz hesapta tüm değerler 0 (R-1.7 ile uyumlu) |
+| 2 | `summary_yatirmaVeCekme_toplamlarDogruDonmeli` | 1000 + 500 yatırma, 200 çekme → 1500 / 200 / 3 |
+| 3 | `summary_transfer_yatirilanVeCekilenToplamaDahilOlmamali` | Transfer toplamlara girmez, sayıya girer |
+| 4 | `summary_baskaHesabinIslemleri_ozeteKarismamali` | Hesaplar birbirinden izole |
+| 5 | `summary_dondurulmusHesap_sorgulanabilmeli` | FROZEN hesapta özet alınabilir |
+| 6 | `summary_olmayanHesap_404Donmeli` | Olmayan hesap için 404 |
+
+Önce yalnızca test sınıfı yazıldı, uygulama koduna dokunulmadı. Endpoint henüz olmadığı için `/summary` isteği 404 döndü. 6 testten 5'i beklenen şekilde kırmızı oldu. Altıncı test (olmayan hesap → 404) endpoint olmadığında da 404 geldiği için tesadüfen geçti; yeşil adımdan sonra bu test gerçek nedenle (hesap bulunamadı) geçmektedir.
+
+Komut: `mvn test -Dtest=AccountSummaryTddTest`
+
+**Hata çıktısı:**
+
+```
+[ERROR] Tests run: 6, Failures: 5, Errors: 0, Skipped: 0, Time elapsed: 25.79 s <<< FAILURE! -- in tr.edu.sakarya.bil002.tdd.AccountSummaryTddTest
+```
+
+### Yeşil (Green)
+
+Testleri geçirmek için gereken en küçük değişiklik yapıldı:
+
+- `AccountSummary` DTO sınıfı eklendi (`dto` paketi).
+- `AccountService.getSummary(accountNumber)` eklendi: hesabın varlığını doğrular (yoksa mevcut `AccountNotFoundException` → 404), işlem geçmişini gezerek `SUCCESS` işlemlerden toplamları ve sayıyı hesaplar.
+- `AccountController`'a `GET /{accountNumber}/summary` eklendi.
+
+Sonuç: `mvn test -Dtest=AccountSummaryTddTest` → 6 testin 6'sı geçti. `mvn test -DexcludedGroups=hata` ve `mvn checkstyle:check` de başarılı.
+
+### Yeniden düzenleme (Refactor)
+
+Toplama mantığı `AccountService` içinde olmamalıydı: işlem verisinin sahibi `TransactionService`'tir ve `AccountService` zaten hesap kurallarıyla (limit, durum) dolu. İyileştirme:
+
+- Döngü `AccountService.getSummary` içinden `TransactionService.getSummary` metoduna taşındı.
+- `AccountService.getSummary` artık yalnızca hesabın varlığını doğrulayıp çağrıyı `TransactionService`'e devrediyor.
+- `AccountService`'te kullanılmaz hale gelen `TransactionStatus` import'u kaldırıldı.
+
+Davranış değişmedi; test dosyasına hiç dokunulmadan 6 testin 6'sı yeşil kaldı. Bu, refactor'ün güvenle yapıldığını gösterir.
+
+### İlgili commit'ler
+
+| Adım | Commit mesajı | Hash | Değişen dosyalar |
+|------|---------------|------|------------------|
+| Kırmızı | `test(red): hesap özeti için başarısız test` | [`866517d`](https://github.com/Safiyeakc/bankaccount-24010903080-/commit/866517d) | `AccountSummaryTddTest.java` |
+| Yeşil | `feat(green): hesap özeti endpoint'i` | [`c71c08e`](https://github.com/Safiyeakc/bankaccount-24010903080-/commit/c71c08e) | `AccountSummary.java`, `AccountService.java`, `AccountController.java` |
+| Refactor | `refactor: özet hesaplamasını TransactionService'e taşı` | [`763dfb6`](https://github.com/Safiyeakc/bankaccount-24010903080-/commit/763dfb6) | `AccountService.java`, `TransactionService.java` |
 
 ---
 
