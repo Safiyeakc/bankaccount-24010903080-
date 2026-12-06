@@ -125,14 +125,82 @@
 ---
 
 ## 3. Beyaz Kutu Test Sonuçları
-(JaCoCo ekran görüntüsü ve açıklama)
 
-- Branch Coverage: %
-- Statement Coverage: %
+![JaCoCo Kapsama Raporu Ekran Görüntüsü](img/jacoco_kod_kapsama.png)
+
+**JaCoCo Kod Kapsama Raporu Değerlendirmesi:**
+
+Yukarıdaki JaCoCo raporunda görüldüğü üzere, beyaz kutu testleri sonrasında projenin iş mantığını barındıran `tr.edu.sakarya.bil002.service` paketinde hem **komut (statement)** hem de **dal (branch)** bazında **%100 kapsama** sağlanmıştır.
+
+* **Proje Geneli (`Total`):** Toplam 1.283 komuttan 839'u kapsanmış (**%65**), karar noktası içeren toplam 52 daldan 50'si çalıştırılarak **%96 dal kapsamına** ulaşılmıştır.
+* **Kapsanmayan Diğer Paketler:** `tr.edu.sakarya.bil002.exception` paketindeki 2 kaçırılmış dal `GlobalExceptionHandler` sınıfına aittir. `controller` (**%10**), `dto` (**%0**) ve `exception` (**%16**) paketlerinin düşük görünmesinin nedeni, beyaz kutu birim testlerinin doğrudan servis katmanı (`AccountService` ve `TransactionService`) metotlarını hedeflemesidir; HTTP katmanı ve istisna eşlemeleri entegrasyon testleri (`MockMvc`) kapsamında ele alınacaktır.
+
+- Branch Coverage: %100 ( proje geneli: %96 — 50/52 dal)
+- Statement Coverage: %100 ( proje geneli komut kapsamı: %65)
 
 | Metot | Dal (koşul) | Test Metodu | Kapsandı mı? |
 |-------|-------------|-------------|--------------|
-| | | | |
+| `createAccount` | `ownerName == null` | `createAccount_nullIsim_ilkKosulDogru` | ✔ |
+| `createAccount` | `ownerName.isBlank()` | `createAccount_bosIsim_ikinciKosulDogru` | ✔ |
+| `createAccount` | tür STANDARD değil **ve** PREMIUM değil | `createAccount_gecersizTur_standardDegilPremiumDegil` | ✔ |
+| `createAccount` | tür PREMIUM (ikinci koşul yanlış) | `createAccount_premiumTur_ikinciKosulYanlis` | ✔ |
+| `createAccount` | tür STANDARD (ilk koşul yanlış) | `createAccount_standardTur_ilkKosulYanlis` | ✔ |
+| `createAccount` | `initialBalance != null` (doğru kol) | `createAccount_doluBakiye_degerKullanilir` | ✔ |
+| `createAccount` | `initialBalance != null` (yanlış kol, `null`) | `createAccount_nullBakiye_sifirAtanir` | ✔ |
+| `createAccount` | `ownerName.trim()` | `createAccount_isimKirpilir` | ✔ |
+| `createAccount` | negatif bakiye dalı (kodda yok) | `createAccount_negatifBakiyeKontroluYok` | ✔ (H-08) |
+| `createAccount` / `generateAccountNumber` | benzersizlik kontrolü (kodda yok) | `createAccount_ayniRastgeleTohum_hesapNumarasiCakisir` | ✔ (H-16) |
+| `findAccount` | hesap mevcut | `findAccount_mevcutHesap_doludur` | ✔ |
+| `findAccount` | hesap yok | `findAccount_olmayanHesap_bostur` | ✔ |
+| `getAccount` | `orElseThrow` (hesap yok) | `getAccount_olmayanHesap_istisnaFirlatir` | ✔ |
+| `getAllAccounts` | liste döndürme | `getAllAccounts_yeniHesapListedeVar` | ✔ |
+| `deposit` | `amount == null` | `deposit_nullTutar_reddedilir` | ✔ |
+| `deposit` | `amount < 0` | `deposit_negatifTutar_reddedilir` | ✔ |
+| `deposit` | `amount == 0` (kodda `<`, olması gereken `<=`) | `deposit_sifirTutar_kosulSinirHatasi` | ✔ (H-01) |
+| `deposit` → `requireActive` | hesap ACTIVE değil | `deposit_donmusHesap_requireActiveDali` | ✔ |
+| `deposit` → `checkDepositLimit` | STANDARD limiti aşıldı | `deposit_standartLimitAsimi_ternaryStandartDali` | ✔ |
+| `deposit` → `checkDepositLimit` | PREMIUM limiti aşıldı | `deposit_premiumLimitAsimi_ternaryPremiumDali` | ✔ |
+| `deposit` → `checkDepositLimit` | PREMIUM, limit içinde | `deposit_premiumLimitIci_basarili` | ✔ |
+| `deposit` → `checkDepositLimit` | STANDARD, tam limit (`amount == limit`) | `deposit_standartTamLimit_basarili` | ✔ |
+| `withdraw` | `amount == null` | `withdraw_nullTutar_reddedilir` | ✔ |
+| `withdraw` | `amount <= 0` | `withdraw_sifirTutar_reddedilir` | ✔ |
+| `withdraw` | hesap durumu kontrolü (kodda yok) | `withdraw_donmusHesap_durumKontroluYok` | ✔ (H-02) |
+| `withdraw` → `ensureSufficientBalance` | `amount > bakiye` | `withdraw_yetersizBakiye_reddedilir` | ✔ |
+| `withdraw` → `ensureSufficientBalance` | `amount == bakiye` (kodda `>=`, olması gereken `>`) | `withdraw_tamBakiye_esitlikDaliHatasi` | ✔ (H-06) |
+| `withdraw` → `checkDailyWithdrawalLimit` | STANDARD: `total > 5000` doğru ve yanlış kol | `withdraw_gunlukLimitKontrol_standart` | ✔ |
+| `withdraw` → `checkDailyWithdrawalLimit` | PREMIUM: `total >= 20000` doğru ve yanlış kol | `withdraw_gunlukLimitKontrol_premium` | ✔ |
+| `withdraw` → `checkDailyWithdrawalLimit` | PREMIUM: `total == 20000` (kodda `>=`, olması gereken `>`) | `withdraw_premiumTamLimit_esitlikDaliHatasi` | ✔ (H-07) |
+| `getDailyWithdrawalTotal` | önceki günün çekimi toplama girmemeli | `withdraw_oncekiGununCekimleri_limiteSayilmamali` | ✔ (H-15) |
+| `getDailyWithdrawalTotal` | `FAILED` kayıtlar toplama girmez | `withdraw_basarisizCekimKaydi_limiteSayilmaz` | ✔ |
+| `getDailyWithdrawalTotal` | `TRANSFER` kayıtları toplama girmez | `withdraw_transferKaydi_limiteSayilmaz` | ✔ |
+| `getDailyWithdrawalTotal` | kayıt yokken sıfır, yalnızca başarılı çekimler toplanır | `transactionService_gunlukToplam_kayitYokkenSifir`, `transactionService_gunlukToplam_yalnizBasariliCekimleriTopla` | ✔ |
+| `transfer` | `amount == null` | `transfer_nullTutar_reddedilir` | ✔ |
+| `transfer` | `amount <= 0` | `transfer_sifirTutar_reddedilir` | ✔ |
+| `transfer` | kaynak hesap yok | `transfer_olmayanKaynak_reddedilir` | ✔ |
+| `transfer` | hedef hesap yok | `transfer_olmayanHedef_reddedilir` | ✔ |
+| `transfer` → `validateTransferParties` | kaynak ACTIVE değil | `transfer_kaynakDonmus_validateTransferPartiesDali` | ✔ |
+| `transfer` → `validateTransferParties` | hedef ACTIVE değil (kodda yok) | `transfer_hedefDonmus_hedefKontroluYok`, `transfer_hedefKapali_hedefKontroluYok` | ✔ (H-12, H-13) |
+| `transfer` | kaynak ile hedef aynı hesap (kodda yok) | `transfer_ayniHesap_kontrolDaliYok` | ✔ (H-14) |
+| `transfer` | `kaynak.bakiye < amount` (doğru kol) | `transfer_yetersizBakiye_reddedilir` | ✔ |
+| `transfer` | `kaynak.bakiye < amount` (yanlış kol, `amount == bakiye`) | `transfer_tamBakiye_basarili` | ✔ |
+| `transfer` | iki `TRANSFER` kaydı ve `balanceAfter` değerleri | `transfer_basarili_ikiKayitVeBalanceAfter` | ✔ |
+| `freezeAccount` | durum CLOSED | `freeze_kapaliHesap_reddedilir` | ✔ |
+| `freezeAccount` | durum ACTIVE (başarılı) | `freeze_aktifHesap_donar` | ✔ |
+| `freezeAccount` | durum FROZEN (kodda yok) | `freeze_zatenDonmusHesap_dalEksik` | ✔ (H-11) |
+| `unfreezeAccount` | durum FROZEN değil | `unfreeze_aktifHesap_reddedilir` | ✔ |
+| `unfreezeAccount` | durum FROZEN (başarılı) | `unfreeze_donmusHesap_aktifOlur` | ✔ |
+| `closeAccount` | durum CLOSED | `close_zatenKapali_reddedilir` | ✔ |
+| `closeAccount` | durum ACTIVE, bakiye 0 (başarılı) | `close_sifirBakiyeliAktif_kapanir` | ✔ |
+| `closeAccount` | bakiye ≠ 0 kontrolü (kodda yok) | `close_bakiyeliHesap_bakiyeKontroluYok` | ✔ (H-09, H-10) |
+| `calculateInterest` | oran seçimi: STANDARD (%3) | `calculateInterest_standartHesap_dogruFaiz` | ✔ |
+| `calculateInterest` | oran seçimi: PREMIUM (%5) | `calculateInterest_premiumHesap_dogruFaiz` | ✔ |
+| `calculateInterest` → `requireActive` | hesap ACTIVE değil | `calculateInterest_donmusHesap_reddedilir` | ✔ |
+| `calculateInterest` | `INTEREST` kaydı oluşur | `calculateInterest_interestKaydiOlusur` | ✔ |
+| `calculateInterest` | `longValue()` ile kuruş kaybı | `calculateInterest_longValueKusurKaybi` | ✔ (H-04) |
+| `getTransactionHistory` | hesap yok | `getTransactionHistory_olmayanHesap_reddedilir` | ✔ |
+| `getTransactionHistory` | boş liste | `getTransactionHistory_bosListe` | ✔ |
+| `getTransactionHistory` | en yeni işlem ilk sırada | `getTransactionHistory_enYeniIlkSirada` | ✔ |
+| `TransactionService.record` | `SUCCESS` kaydı ve `balanceAfter` | `transactionService_record_basariliKayitOlusturur` | ✔ |
 
 ---
 
@@ -197,26 +265,28 @@
 | H-12 | Hedef hesabı `FROZEN` durumda olan transfer işlemi reddedilmiyor | Karar Tablosu Testi (KT) | Yüksek |
 | H-13 | Hedef hesabı `CLOSED` durumda olan transfer işlemi reddedilmiyor (kapalı hesaba para aktarılıyor) | Karar Tablosu Testi (KT) | Kritik |
 | H-14 | Kaynak ve hedef hesabın aynı olduğu (`source == target`) kendi kendine transfer işlemi reddedilmiyor | Karar Tablosu Testi (KT) | Orta |
+| H-15 | Günlük çekim limiti hesaplanırken tarih filtresi uygulanmıyor; önceki günlerin başarılı çekimleri de toplanıyor, limit hiç sıfırlanmıyor | Beyaz kutu (kod incelemesi) | Yüksek |
+| H-16 | Hesap numarası üretilirken benzersizlik kontrolü yapılmıyor; aynı numara iki farklı hesaba verilebiliyor | Beyaz kutu (kod incelemesi + reflection) | Yüksek |
 
 ### Hata Ayrıntıları
 
 | Hata No | İhlal Edilen Gereksinim | Yeniden Üretme Adımları | Beklenen / Gerçekleşen | Yakalayan Test |
 |---------|-------------------------|-------------------------|------------------------|----------------|
-| H-01 | R-2.2 | 1) STANDARD hesap aç (100 TL). 2) `deposit(no, 0.0)` | Beklenen: `IllegalArgumentException` (400), bakiye 100.0. Gerçekleşen: istisna yok, 0 TL yatırma kabul edildi, `DEPOSIT` kaydı oluştu | `deposit_sifirMiktar_reddedilmeli` (EP-02), `deposit_sifirTL_sinirDegeri` (BVA-01) |
-| H-02 | R-3.3, §4.3 | 1) STANDARD hesap aç (1000 TL). 2) `freezeAccount(no)`. 3) `withdraw(no, 100.0)` | Beklenen: `InvalidAccountStateException` (409), bakiye 1000.0. Gerçekleşen: istisna yok, çekim gerçekleşti | `withdraw_dondurulmusHesap_reddedilmeli` (EP-10); `withdraw_dondurulmusHesap_failedKaydiOlusur` (EP-29) aynı nedenle kırılıyor |
-| H-03 | R-3.3, §7 (409) | 1) STANDARD hesap aç (0 TL). 2) `closeAccount(no)`. 3) `withdraw(no, 100.0)` | Beklenen: `InvalidAccountStateException` (409). Gerçekleşen: `InsufficientBalanceException` (422) | `withdraw_kapaliHesap_reddedilmeli` (EP-11) |
-| H-04 | R-8.3, R-8.4 | 1) STANDARD hesap aç (1000 TL). 2) `calculateInterest(no)`. Aynısını PREMIUM 1000 TL ve STANDARD 5 TL ile tekrarla | Beklenen: faiz 2.50 / 4.17 / 0.01, bakiye 1002.50 / 1004.17 / 5.01. Gerçekleşen: faiz 2.0 / 4.0 / 0.0, bakiye 1002.0 / 1004.0 / 5.0 | `interest_standard1000_1002_50` (EP-32), `interest_premium1000_1004_17` (EP-33), `interest_interestKaydiOlusur` (EP-37), `interest_kurusYuvarlama_yarimYukari` (BVA-21) |
-| H-05 | R-2.7, R-3.8 | 1) STANDARD hesap aç. 2) Reddedilecek bir işlem yap (negatif tutarlı yatırma, dondurulmuş hesaba yatırma, limit üstü yatırma, bakiyeyi aşan çekim). 3) `getTransactionHistory(no)` | Beklenen: 1 adet `FAILED` kaydı. Gerçekleşen: 0 kayıt | `deposit_gecersizTutar_failedKaydiOlusur` (EP-23), `deposit_dondurulmusHesap_failedKaydiOlusur` (EP-24), `deposit_limitAsimi_failedKaydiOlusur` (EP-25), `withdraw_yetersizBakiye_failedKaydiOlusur` (EP-28); `history_successVeFailedBirlikteDoner` (EP-38) destekleyici (R-9.2) |
-| H-06 | R-3.4 | 1) STANDARD hesap aç (1000 TL). 2) `withdraw(no, 1000.0)` | Beklenen: kabul, bakiye 0.0. Gerçekleşen: `InsufficientBalanceException` ("Yetersiz bakiye"). 999.99 TL çekimi ise başarılı (BVA-10) | `withdraw_tamBakiye_cekilebilmeli` (BVA-05) |
-| H-07 | R-3.5, §3 | 1) PREMIUM hesap aç (30000 TL). 2) `withdraw(no, 20000.0)` | Beklenen: kabul, bakiye 10000.0. Gerçekleşen: `LimitExceededException` ("Günlük çekim limiti aşıldı: 20000.0 TL"). STANDARD'da tam 5.000 TL çekimi başarılı (BVA-13) | `withdraw_premiumGunlukLimit_20000TL` (BVA-17) |
-| H-08 | R-1.4, §7 (400) | `createAccount("Ali", "STANDARD", -0.01)` | Beklenen: `IllegalArgumentException` (400). Gerçekleşen: istisna yok, hesap açıldı | `createAccount_eksiBirKurusBaslangicBakiyesi_reddedilmeli` (BVA-20) |
-| H-09 | R-7.2 | 1) STANDARD hesap aç (100 TL). 2) `closeAccount(no)` | Beklenen: `InvalidAccountStateException` (409), durum `ACTIVE` kalır. Gerçekleşen: istisna yok, bakiyeli hesap `CLOSED` durumuna geçti | `hesap_aktifHesapBakiyeliKapatma_reddedilmeli` (ST-07) |
-| H-10 | R-7.2 | 1) STANDARD hesap aç (100 TL). 2) `freezeAccount(no)`. 3) `closeAccount(no)` | Beklenen: `InvalidAccountStateException` (409), durum `FROZEN` kalır. Gerçekleşen: istisna yok, bakiyeli hesap `CLOSED` durumuna geçti | `hesap_dondurulmusHesapBakiyeliKapatma_reddedilmeli` (ST-09) |
-| H-11 | R-5.1 | 1) STANDARD hesap aç (100 TL). 2) `freezeAccount(no)`. 3) Tekrar `freezeAccount(no)` | Beklenen: `InvalidAccountStateException` (409). Gerçekleşen: istisna yok, işlem tekrar onaylandı | `hesap_dondurulmusHesapTekrarDondurma_reddedilmeli` (ST-08) |
-| H-12 | R-4.3 | 1) Kaynak (1000 TL) ve hedef (100 TL) hesap aç. 2) Hedef hesabı dondur (`freezeAccount`). 3) `transfer(kaynak, hedef, 100.0)` | Beklenen: `InvalidAccountStateException` (409), bakiyeler değişmez. Gerçekleşen: istisna yok, dondurulmuş hesaba transfer gerçekleşti | `transfer_hedefDondurulmus_reddedilmeli` (KT-K03) |
-| H-13 | R-4.3 | 1) Kaynak (1000 TL) ve hedef (0 TL) hesap aç. 2) Hedef hesabı kapat (`closeAccount`). 3) `transfer(kaynak, hedef, 10.0)` | Beklenen: `InvalidAccountStateException` (409), bakiyeler değişmez. Gerçekleşen: istisna yok, kapalı hesaba para transfer edildi | `transfer_hedefKapali_reddedilmeli` (KT-K06) |
-| H-14 | R-4.4 | 1) STANDARD hesap aç (1000 TL). 2) `transfer(no, no, 100.0)` | Beklenen: `IllegalArgumentException` (400). Gerçekleşen: istisna yok, aynı hesaba iki adet `TRANSFER` kaydı oluşturuldu | `transfer_ayniHesap_reddedilmeli` (KT-K04) |
-
----
+| H-01 | R-2.2 | 1) STANDARD hesap aç (100 TL).<br>2) `deposit(no, 0.0)` | Beklenen: `IllegalArgumentException` (400), bakiye 100.0. Gerçekleşen: istisna yok, 0 TL yatırma kabul edildi, `DEPOSIT` kaydı oluştu | `deposit_sifirMiktar_reddedilmeli` (EP-02), `deposit_sifirTL_sinirDegeri` (BVA-01) |
+| H-02 | R-3.3, §4.3 | 1) STANDARD hesap aç (1000 TL).<br>2) `freezeAccount(no)`.<br>3) `withdraw(no, 100.0)` | Beklenen: `InvalidAccountStateException` (409), bakiye 1000.0. Gerçekleşen: istisna yok, çekim gerçekleşti | `withdraw_dondurulmusHesap_reddedilmeli` (EP-10); `withdraw_dondurulmusHesap_failedKaydiOlusur` (EP-29) aynı nedenle kırılıyor |
+| H-03 | R-3.3, §7 (409) | 1) STANDARD hesap aç (0 TL).<br>2) `closeAccount(no)`.<br>3) `withdraw(no, 100.0)` | Beklenen: `InvalidAccountStateException` (409). Gerçekleşen: `InsufficientBalanceException` (422) | `withdraw_kapaliHesap_reddedilmeli` (EP-11) |
+| H-04 | R-8.3, R-8.4 | 1) STANDARD hesap aç (1000 TL).<br>2) `calculateInterest(no)`.<br>3) Aynısını PREMIUM 1000 TL ve STANDARD 5 TL ile tekrarla | Beklenen: faiz 2.50 / 4.17 / 0.01, bakiye 1002.50 / 1004.17 / 5.01. Gerçekleşen: faiz 2.0 / 4.0 / 0.0, bakiye 1002.0 / 1004.0 / 5.0 | `interest_standard1000_1002_50` (EP-32), `interest_premium1000_1004_17` (EP-33), `interest_interestKaydiOlusur` (EP-37), `interest_kurusYuvarlama_yarimYukari` (BVA-21) |
+| H-05 | R-2.7, R-3.8 | 1) STANDARD hesap aç.<br>2) Reddedilecek bir işlem yap (negatif tutarlı yatırma, dondurulmuş hesaba yatırma, limit üstü yatırma, bakiyeyi aşan çekim).<br>3) `getTransactionHistory(no)` | Beklenen: 1 adet `FAILED` kaydı. Gerçekleşen: 0 kayıt | `deposit_gecersizTutar_failedKaydiOlusur` (EP-23), `deposit_dondurulmusHesap_failedKaydiOlusur` (EP-24), `deposit_limitAsimi_failedKaydiOlusur` (EP-25), `withdraw_yetersizBakiye_failedKaydiOlusur` (EP-28); `history_successVeFailedBirlikteDoner` (EP-38) destekleyici (R-9.2) |
+| H-06 | R-3.4 | 1) STANDARD hesap aç (1000 TL).<br>2) `withdraw(no, 1000.0)` | Beklenen: kabul, bakiye 0.0. Gerçekleşen: `InsufficientBalanceException` ("Yetersiz bakiye"). 999.99 TL çekimi ise başarılı (BVA-10) | `withdraw_tamBakiye_cekilebilmeli` (BVA-05) |
+| H-07 | R-3.5, §3 | 1) PREMIUM hesap aç (30000 TL).<br>2) `withdraw(no, 20000.0)` | Beklenen: kabul, bakiye 10000.0. Gerçekleşen: `LimitExceededException` ("Günlük çekim limiti aşıldı: 20000.0 TL"). STANDARD'da tam 5.000 TL çekimi başarılı (BVA-13) | `withdraw_premiumGunlukLimit_20000TL` (BVA-17) |
+| H-08 | R-1.4, §7 (400) | 1) `createAccount("Ali", "STANDARD", -0.01)` | Beklenen: `IllegalArgumentException` (400). Gerçekleşen: istisna yok, hesap açıldı | `createAccount_eksiBirKurusBaslangicBakiyesi_reddedilmeli` (BVA-20) |
+| H-09 | R-7.2 | 1) STANDARD hesap aç (100 TL).<br>2) `closeAccount(no)` | Beklenen: `InvalidAccountStateException` (409), durum `ACTIVE` kalır. Gerçekleşen: istisna yok, bakiyeli hesap `CLOSED` durumuna geçti | `hesap_aktifHesapBakiyeliKapatma_reddedilmeli` (ST-07) |
+| H-10 | R-7.2 | 1) STANDARD hesap aç (100 TL).<br>2) `freezeAccount(no)`.<br>3) `closeAccount(no)` | Beklenen: `InvalidAccountStateException` (409), durum `FROZEN` kalır. Gerçekleşen: istisna yok, bakiyeli hesap `CLOSED` durumuna geçti | `hesap_dondurulmusHesapBakiyeliKapatma_reddedilmeli` (ST-09) |
+| H-11 | R-5.1 | 1) STANDARD hesap aç (100 TL).<br>2) `freezeAccount(no)`.<br>3) Tekrar `freezeAccount(no)` | Beklenen: `InvalidAccountStateException` (409). Gerçekleşen: istisna yok, işlem tekrar onaylandı | `hesap_dondurulmusHesapTekrarDondurma_reddedilmeli` (ST-08) |
+| H-12 | R-4.3 | 1) Kaynak (1000 TL) ve hedef (100 TL) hesap aç.<br>2) Hedef hesabı dondur (`freezeAccount`).<br>3) `transfer(kaynak, hedef, 100.0)` | Beklenen: `InvalidAccountStateException` (409), bakiyeler değişmez. Gerçekleşen: istisna yok, dondurulmuş hesaba transfer gerçekleşti | `transfer_hedefDondurulmus_reddedilmeli` (KT-K03) |
+| H-13 | R-4.3 | 1) Kaynak (1000 TL) ve hedef (0 TL) hesap aç.<br>2) Hedef hesabı kapat (`closeAccount`).<br>3) `transfer(kaynak, hedef, 10.0)` | Beklenen: `InvalidAccountStateException` (409), bakiyeler değişmez. Gerçekleşen: istisna yok, kapalı hesaba para transfer edildi | `transfer_hedefKapali_reddedilmeli` (KT-K06) |
+| H-14 | R-4.4 | 1) STANDARD hesap aç (1000 TL).<br>2) `transfer(no, no, 100.0)` | Beklenen: `IllegalArgumentException` (400). Gerçekleşen: istisna yok, aynı hesaba iki adet `TRANSFER` kaydı oluşturuldu | `transfer_ayniHesap_reddedilmeli` (KT-K04) |
+| H-15 | §3 (günlük çekim limiti), G-6, R-3.5 | 1) STANDARD hesap aç (10.000 TL).<br>2) `TransactionRepository` ile dünün tarihli 5.000 TL'lik `WITHDRAWAL / SUCCESS` kaydı ekle.<br>3) `withdraw(no, 100.0)` çağır | Beklenen: çekim kabul edilir, bakiye 9.900,00 (yalnızca bugünün çekimleri limite sayılır, önceki günler sayılmaz). Gerçekleşen: `LimitExceededException: Günlük çekim limiti aşıldı: 5000.0 TL`. `TransactionService.getDailyWithdrawalTotal` hesap, tip ve durum ile sorgular, tarih aralığı yoktur; bu yüzden hesabın tüm geçmişindeki çekimler toplanır ve bir hesap en fazla 5.000 TL (PREMIUM'da 20.000 TL) çekilebilir | `AccountServiceWhiteBoxTest.withdraw_oncekiGununCekimleri_limiteSayilmamali` |
+| H-16 | R-1.5 | 1) `AccountService` içindeki `random` alanını yansıma ile `new Random(42)` olarak kur.<br>2) `createAccount("Ali", "STANDARD", 0.0)` çağır.<br>3) `random`'ı tekrar `new Random(42)` ile kur.<br>4) `createAccount("Veli", "STANDARD", 0.0)` çağır | Beklenen: iki hesap farklı numara alır (R-1.5: "hiçbir koşulda" aynı numara verilmez). Gerçekleşen: iki hesap da aynı numarayı aldı (`6867200891`). `generateAccountNumber` üretilen numaranın var olup olmadığını denetlemiyor ve `accountNumber` sütununda `unique` kısıtı da yok. Rastgele seçim 9 milyarlık aralıkta yapıldığı için pratikte nadirdir, fakat gereksinim eşzamanlı istekler dahil hiçbir koşulda çakışmaya izin vermez | `AccountServiceWhiteBoxTest.createAccount_ayniRastgeleTohum_hesapNumarasiCakisir` |
 
 ## 10. Sonuç ve Değerlendirme
