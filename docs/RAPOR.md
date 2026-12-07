@@ -281,10 +281,18 @@ Davranış değişmedi; test dosyasına hiç dokunulmadan 6 testin 6'sı yeşil 
 
 ## 5. BDD Senaryoları
 (Feature dosyalarının listesi ve açıklamaları)
+Senaryolar `src/test/resources/features/` altındadır; adım tanımları `tr.edu.sakarya.bil002.bdd` paketindedir. Senaryolar iş diliyle yazılmıştır, kod ayrıntısı yalnızca adım sınıflarındadır. Senaryolar arası durum `SenaryoBaglami` (`@ScenarioScope`) üzerinden paylaşılır; her senaryo yeni hesap açar. Toplam 7 feature dosyası, 56 senaryo (Scenario Outline satırlarıyla birlikte 100 çalışan örnek) vardır. 21 örnek kasıtlı bir hatayı yakaladığı için `@hata` ile etiketlidir.
 
+BDD ile yakalanan kasıtlı hatalar (`@hata` etiketli senaryolar). Bu hataların tamamı Bölüm 9'da zaten kayıtlıdır.
 | Feature Dosyası | Senaryo Sayısı | Açıklama | Sonuç |
 |-----------------|----------------|----------|-------|
-| | | | |
+| `para_yatirma.feature` | 8 (3 Outline) | Geçerli yatırma, limit sınırları (STANDARD 10.000 / PREMIUM 50.000), negatif ve sıfır tutar, dondurulmuş/kapalı/olmayan hesap (R-2.x, §3) | 14 ✔ / 1 ✘ (`@hata`) |
+| `para_cekme.feature` | 13 (4 Outline) | Geçerli çekim, tam bakiye, bakiye aşımı, geçersiz tutar, hesap durumu, günlük limit ve önceki günlerin çekimleri (R-3.x, §3, G-6) | 15 ✔ / 5 ✘ (`@hata`) |
+| `para_transferi.feature` | 11 (2 Outline) | Geçerli transfer, tam bakiye, yetersiz bakiye, geçersiz tutar, gönderen/alıcı hesap durumu, aynı hesaba transfer, transferin günlük limite dahil olmaması (R-4.x) | 10 ✔ / 3 ✘ (`@hata`) |
+| `hesap_acma.feature` | 9 (3 Outline) | Geçerli açılış, varsayılan bakiye, hesap numarası biçimi, işlem kaydı oluşmaması, geçersiz ad/tür, negatif başlangıç bakiyesi (R-1.x) | 13 ✔ / 2 ✘ (`@hata`) |
+| `hesap_durumu.feature` | 4 (3 Outline) | Durum geçiş tablosundaki geçerli ve geçersiz geçişler, bakiyenin korunması, FROZEN/CLOSED hesapta yasak işlemler (§4.2, §4.3, R-5.x, R-6.x, R-7.x) | 16 ✔ / 3 ✘ (`@hata`) |
+| `faiz_hesaplama.feature` | 4 (2 Outline) | STANDARD/PREMIUM aylık faiz, kuruşa yuvarlama, FROZEN/CLOSED hesaba faiz uygulanmaması (R-8.x) | 5 ✔ / 4 ✘ (`@hata`) |
+| `islem_gecmisi.feature` | 7 (1 Outline) | Boş geçmiş, sıralama, duruma bağlı olmayan sorgu, olmayan hesap, FAILED kayıtlar (R-9.x, §6) | 6 ✔ / 3 ✘ (`@hata`) |
 
 ---
 
