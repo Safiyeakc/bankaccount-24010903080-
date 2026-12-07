@@ -299,11 +299,44 @@ BDD ile yakalanan kasıtlı hatalar (`@hata` etiketli senaryolar). Bu hataların
 ## 6. Entegrasyon ve API Testleri
 (Postman koleksiyonu özeti)
 
+MockMvc ile yazılan JUnit entegrasyon testleri (src/test/java/tr/edu/sakarya/bil002/integration/) ve Postman koleksiyonu (docs/postman/bankaccount.postman_collection.json). Postman koleksiyonu hem yerelde (http://localhost:8080) hem canlı serviste (https://lab.mykucukkara.com/s/<TOKEN>) baseUrl ortam değişkeni değiştirilerek çalıştırılır; hesap numaraları hesapNo, hedefNo, kapatNo ortam değişkenleriyle istekler arasında taşınır. Her endpoint için en az bir başarılı ve bir hatalı istek vardır.
+
+
+### 6.1. Postman Koleksiyonu (`pm.test` doğrulamalı, yerel + canlı servis)
+
 | Test ID | Metot | Endpoint | Beklenen Kod | Gerçekleşen Kod | Sonuç |
 |---------|-------|----------|--------------|-----------------|-------|
-| API-01 | | | | | ✔ / ✘ |
+| API-01 | POST | /api/accounts (A hesabı, 1000 TL) | 201 | 201 | ✔ |
+| API-02 | POST | /api/accounts (B hesabı, PREMIUM) | 201 | 201 | ✔ |
+| API-03 | POST | /api/accounts (boş ad) | 400 | 400 | ✔ |
+| API-04 | GET | /api/accounts/{{hesapNo}} | 200 | 200 | ✔ |
+| API-05 | GET | /api/accounts/0000000000 (olmayan hesap) | 404 | 200 | ✘ (H-17) |
+| API-06 | GET | /api/accounts | 200 | 200 | ✔ |
+| API-07 | POST | /api/accounts/{{hesapNo}}/deposit | 200 | 200 | ✔ |
+| API-08 | POST | /api/accounts/{{hesapNo}}/deposit (10000.01) | 422 | 422 | ✔ |
+| API-09 | POST | /api/accounts/{{hesapNo}}/withdraw | 200 | 200 | ✔ |
+| API-10 | POST | /api/accounts/{{hesapNo}}/withdraw (yetersiz bakiye) | 422 | 422 | ✔ |
+| API-11 | POST | /api/transactions/transfer | 200 | 200 | ✔ |
+| API-12 | POST | /api/transactions/transfer (eksik alan) | 400 | 400 | ✔ |
+| API-13 | GET | /api/accounts/{{hesapNo}}/transactions | 200 | 200 | ✔ |
+| API-14 | GET | /api/transactions/{{hesapNo}} | 200 | 200 | ✔ |
+| API-15 | GET | /api/accounts/0000000000/transactions | 404 | 404 | ✔ |
+| API-16 | POST | /api/accounts/{{hesapNo}}/interest | 200 | 200 | ✔ |
+| API-17 | POST | /api/accounts/{{hesapNo}}/freeze | 200 | 200 | ✔ |
+| API-18 | POST | /api/accounts/{{hesapNo}}/deposit (dondurulmuş) | 409 | 409 | ✔ |
+| API-19 | POST | /api/accounts/{{hesapNo}}/unfreeze | 200 | 200 | ✔ |
+| API-20 | POST | /api/accounts/{{hesapNo}}/unfreeze (aktif hesap) | 409 | 409 | ✔ |
+| API-21 | POST | /api/accounts (C hesabı, 0 TL) | 201 | 201 | ✔ |
+| API-22 | POST | /api/accounts/{{kapatNo}}/close | 200 | 200 | ✔ |
+| API-23 | POST | /api/accounts/{{kapatNo}}/close (zaten kapalı) | 409 | 409 | ✔ |
+
+> Not:API-05, canlı serviste de aynı sonucu verir (aynı kod). 
+> 
+> Ekran Görüntüsü:
+![Postman Collection Runner Sonuçları](docs/img/postman_runner_hata.png)
 
 ---
+
 
 ## 7. Performans Testi Sonuçları
 (JMeter raporu özeti, grafik)
@@ -360,5 +393,6 @@ BDD ile yakalanan kasıtlı hatalar (`@hata` etiketli senaryolar). Bu hataların
 | H-14 | R-4.4 | 1) STANDARD hesap aç (1000 TL).<br>2) `transfer(no, no, 100.0)` | Beklenen: `IllegalArgumentException` (400). Gerçekleşen: istisna yok, aynı hesaba iki adet `TRANSFER` kaydı oluşturuldu | `transfer_ayniHesap_reddedilmeli` (KT-K04) |
 | H-15 | §3 (günlük çekim limiti), G-6, R-3.5 | 1) STANDARD hesap aç (10.000 TL).<br>2) `TransactionRepository` ile dünün tarihli 5.000 TL'lik `WITHDRAWAL / SUCCESS` kaydı ekle.<br>3) `withdraw(no, 100.0)` çağır | Beklenen: çekim kabul edilir, bakiye 9.900,00 (yalnızca bugünün çekimleri limite sayılır, önceki günler sayılmaz). Gerçekleşen: `LimitExceededException: Günlük çekim limiti aşıldı: 5000.0 TL`. `TransactionService.getDailyWithdrawalTotal` hesap, tip ve durum ile sorgular, tarih aralığı yoktur; bu yüzden hesabın tüm geçmişindeki çekimler toplanır ve bir hesap en fazla 5.000 TL (PREMIUM'da 20.000 TL) çekilebilir | `AccountServiceWhiteBoxTest.withdraw_oncekiGununCekimleri_limiteSayilmamali` |
 | H-16 | R-1.5 | 1) `AccountService` içindeki `random` alanını yansıma ile `new Random(42)` olarak kur.<br>2) `createAccount("Ali", "STANDARD", 0.0)` çağır.<br>3) `random`'ı tekrar `new Random(42)` ile kur.<br>4) `createAccount("Veli", "STANDARD", 0.0)` çağır | Beklenen: iki hesap farklı numara alır (R-1.5: "hiçbir koşulda" aynı numara verilmez). Gerçekleşen: iki hesap da aynı numarayı aldı (`6867200891`). `generateAccountNumber` üretilen numaranın var olup olmadığını denetlemiyor ve `accountNumber` sütununda `unique` kısıtı da yok. Rastgele seçim 9 milyarlık aralıkta yapıldığı için pratikte nadirdir, fakat gereksinim eşzamanlı istekler dahil hiçbir koşulda çakışmaya izin vermez | `AccountServiceWhiteBoxTest.createAccount_ayniRastgeleTohum_hesapNumarasiCakisir` |
+| H-17 | R-10.2, §7 (404) | 1) `GET /api/accounts/0000000000` (olmayan hesap numarası) | Beklenen: `404 Not Found` ve hata gövdesi. Gerçekleşen: `200 OK`, gövde boş. `AccountController.getAccount` hesabı bulamayınca `ResponseEntity.ok(null)` döndürüyor; servis katmanındaki istisna (`AccountNotFoundException`) hiç fırlatılmıyor. Hata yalnızca HTTP katmanında görünür, servis testleri yakalayamaz | `AccountControllerIntegrationTest.getAccount_bulunamayan_404Donmeli`; Postman `API-05` |
 
 ## 10. Sonuç ve Değerlendirme
