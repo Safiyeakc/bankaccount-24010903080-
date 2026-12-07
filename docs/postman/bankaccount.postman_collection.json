@@ -1,0 +1,883 @@
+{
+  "info": {
+    "name": "BIL002 BankAccount API",
+    "description": "Yerel (localhost:8080) ve canlı servis ortamında çalışır. Ortamda baseUrl tanımlayın; hesapNo, hedefNo ve kapatNo isteklerin Tests sekmesinde ortam değişkenine yazılır. Sırayla (Runner) çalıştırın.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "API-01 Hesap aç (A, 1000 TL)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ownerName\": \"Ayşe Yılmaz\",\n  \"accountType\": \"STANDARD\",\n  \"initialBalance\": 1000.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 Created döndü\", () => pm.response.to.have.status(201));",
+              "const r = pm.response.json();",
+              "pm.environment.set(\"hesapNo\", r.accountNumber);",
+              "pm.test(\"Hesap numarası 10 haneli\", () => pm.expect(r.accountNumber).to.match(/^[1-9][0-9]{9}$/));",
+              "pm.test(\"Durum ACTIVE, bakiye 1000\", () => {",
+              "    pm.expect(r.status).to.eql(\"ACTIVE\");",
+              "    pm.expect(r.balance).to.eql(1000);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-02 Hesap aç (B, hedef hesap, 0 TL)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ownerName\": \"Ali Veli\",\n  \"accountType\": \"PREMIUM\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 Created döndü\", () => pm.response.to.have.status(201));",
+              "const r = pm.response.json();",
+              "pm.environment.set(\"hedefNo\", r.accountNumber);",
+              "pm.test(\"Bakiye gönderilmeyince 0 olmalı\", () => pm.expect(r.balance).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-03 Hesap aç - boş ad (hatalı istek)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ownerName\": \"\",\n  \"accountType\": \"STANDARD\",\n  \"initialBalance\": 100.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 Bad Request döndü\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Hata gövdesi status alanı 400\", () => pm.expect(pm.response.json().status).to.eql(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-04 Hesap sorgula",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hesap numarası eşleşiyor\", () => pm.expect(pm.response.json().accountNumber).to.eql(pm.environment.get(\"hesapNo\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-05 Hesap sorgula - olmayan hesap [hata: H-17]",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/0000000000",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "0000000000"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404 Not Found döndü (R-10.2)\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-06 Tüm hesapları listele",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Yanıt dizi ve oluşturduğumuz hesabı içeriyor\", () => {",
+              "    const liste = pm.response.json();",
+              "    pm.expect(liste).to.be.an(\"array\");",
+              "    pm.expect(liste.map(h => h.accountNumber)).to.include(pm.environment.get(\"hesapNo\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-07 Para yatır (500 TL)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/deposit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "deposit"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 500.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Bakiye 1500 oldu\", () => pm.expect(pm.response.json().balance).to.eql(1500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-08 Para yatır - limit aşımı (10000.01 TL)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/deposit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "deposit"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 10000.01\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"422 Unprocessable Entity döndü\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-09 Para çek (200 TL)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/withdraw",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "withdraw"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 200.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Bakiye 1300 oldu\", () => pm.expect(pm.response.json().balance).to.eql(1300));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-10 Para çek - yetersiz bakiye",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/withdraw",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "withdraw"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 999999.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"422 Unprocessable Entity döndü\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-11 Transfer (A -> B, 250 TL)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/transfer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "transfer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fromAccount\": \"{{hesapNo}}\",\n  \"toAccount\": \"{{hedefNo}}\",\n  \"amount\": 250.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Başarı mesajı ve tutar\", () => {",
+              "    const r = pm.response.json();",
+              "    pm.expect(r.message).to.eql(\"Transfer başarılı\");",
+              "    pm.expect(r.amount).to.eql(250);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-12 Transfer - eksik alan (toAccount yok)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/transfer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "transfer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fromAccount\": \"{{hesapNo}}\",\n  \"amount\": 10.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 Bad Request döndü\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-13 İşlem geçmişi (hesap yolu)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "transactions"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"En yeni işlem ilk sırada (TRANSFER)\", () => {",
+              "    const liste = pm.response.json();",
+              "    pm.expect(liste).to.be.an(\"array\").that.is.not.empty;",
+              "    pm.expect(liste[0].type).to.eql(\"TRANSFER\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-14 İşlem geçmişi (alternatif yol)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{hesapNo}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "{{hesapNo}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Yanıt dizi\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-15 İşlem geçmişi - olmayan hesap",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/0000000000/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "0000000000",
+            "transactions"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404 Not Found döndü\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-16 Faiz uygula",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/interest",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "interest"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Durum ACTIVE ve bakiye azalmadı\", () => {",
+              "    const r = pm.response.json();",
+              "    pm.expect(r.status).to.eql(\"ACTIVE\");",
+              "    pm.expect(r.balance).to.be.at.least(1050);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-17 Hesabı dondur",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/freeze",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "freeze"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Durum FROZEN\", () => pm.expect(pm.response.json().status).to.eql(\"FROZEN\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-18 Dondurulmuş hesaba para yatır",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/deposit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "deposit"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 10.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409 Conflict döndü\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-19 Dondurmayı kaldır",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/unfreeze",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "unfreeze"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Durum ACTIVE\", () => pm.expect(pm.response.json().status).to.eql(\"ACTIVE\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-20 Dondurmayı kaldır - aktif hesap",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{hesapNo}}/unfreeze",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{hesapNo}}",
+            "unfreeze"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409 Conflict döndü\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-21 Kapatılacak sıfır bakiyeli hesap aç (C)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ownerName\": \"Kapanacak Hesap\",\n  \"accountType\": \"STANDARD\",\n  \"initialBalance\": 0.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 Created döndü\", () => pm.response.to.have.status(201));",
+              "pm.environment.set(\"kapatNo\", pm.response.json().accountNumber);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-22 Hesabı kapat",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{kapatNo}}/close",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{kapatNo}}",
+            "close"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK döndü\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Durum CLOSED\", () => pm.expect(pm.response.json().status).to.eql(\"CLOSED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-23 Hesabı kapat - zaten kapalı",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{kapatNo}}/close",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{kapatNo}}",
+            "close"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409 Conflict döndü\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ]
+}
