@@ -1,0 +1,38 @@
+Canli servis eszamanlilik kesif testi - 2026-12-08T20:09:09
+Hedef: https://lab.mykucukkara.com/s/<TOKEN>
+Her senaryoda 20 istek ayni anda gonderilir.
+
+--------------------------------------------------
+E-1 Eszamanli cekim - bakiye asimi (R-3.4, R-3.6)
+Hesap: 3023800891 | baslangic 1000.00 TL | 20 x 100 TL cekim
+Yanit kodlari: {200=20}
+Basarili cekim: 20 -> musteriye odenen 2000.00 TL
+Son bakiye: 400.00 TL | beklenen (1000 - basarili x 100): -1000.00 TL
+  [IHLAL]  Basarili cekim toplami baslangic bakiyesini asmamali (<= 1000 TL)
+  [IHLAL]  Son bakiye = 1000 - basarili cekim toplami
+--------------------------------------------------
+E-2 Eszamanli cekim - gunluk limit (R-3.5, Bolum 3)
+Hesap: 8710374037 | baslangic 20000.00 TL | 20 x 500 TL cekim | gunluk limit 5000 TL
+Yanit kodlari: {200=14, 422=6}
+Basarili cekim: 14 -> bugun cekilen 7000.00 TL | SUCCESS WITHDRAWAL kaydi: 14
+Son bakiye: 19000.00 TL
+  [IHLAL]  Bugun cekilen toplam gunluk limiti asmamali (<= 5000 TL)
+  [IHLAL]  Son bakiye = 20000 - basarili cekim toplami
+--------------------------------------------------
+E-3 Eszamanli hesap acma - benzersiz numara (R-1.5)
+Yanit kodlari: {201=20}
+Acilan hesap: 20 | farkli numara: 20
+  [GECTI]  Tum istekler 201 donmeli
+  [GECTI]  Tum hesap numaralari farkli olmali
+  [GECTI]  Numaralar 10 haneli ve ilk hanesi 0 olmamali
+--------------------------------------------------
+E-4 Eszamanli yatirma - bakiye ve islem kaydi (R-2.5, R-2.6, Bolum 6)
+Hesap: 7358403850 | baslangic 0.00 TL | 20 x 10 TL yatirma
+Yanit kodlari: {200=20}
+Basarili yatirma: 20 | SUCCESS DEPOSIT kaydi: 20
+Son bakiye: 40.00 TL | beklenen: 200.00 TL
+Kayitlardaki balanceAfter degerleri (4 farkli): [40.0, 30.0, 40.0, 40.0, 40.0, 40.0, 40.0, 40.0, 30.0, 30.0, 40.0, 40.0, 30.0, 30.0, 30.0, 20.0, 20.0, 20.0, 10.0, 10.0]
+  [IHLAL]  Son bakiye = basarili yatirma x 10 TL
+  [IHLAL]  Her basarili yatirmanin farkli bir balanceAfter degeri olmali
+==================================================
+Toplam ihlal edilen kontrol: 6
