@@ -341,11 +341,52 @@ MockMvc ile yazılan JUnit entegrasyon testleri (src/test/java/tr/edu/sakarya/bi
 ## 7. Performans Testi Sonuçları
 (JMeter raporu özeti, grafik)
 
-| Senaryo | Kullanıcı Sayısı | Ort. Yanıt Süresi (ms) | 90p (ms) | Throughput (istek/sn) | Hata % |
-|---------|------------------|------------------------|----------|-----------------------|--------|
-| | | | | | |
+**Araç:** Apache JMeter 5.6.3 · **Ortam:** Canlı servis (`https://lab.mykucukkara.com/s/<TOKEN>`) · **Test planı:** [`performans/bankaccount-yuk-testi.jmx`](../performans/bankaccount-yuk-testi.jmx) · **Sonuçlar:** [`performans/sonuclar/`](../performans/sonuclar/) (`sonuclar.csv`, `tutarlilik.txt`, HTML rapor `index.html`, ekran görüntüleri)
 
----
+| Senaryo | Tanım |
+|---------|-------|
+| S1 | 50 eşzamanlı kullanıcı, 60 sn boyunca **aynı hesaba** 10 TL para yatırma + bakiye sorgulama (5 sn ramp-up, düşünme süresi yok) |
+| S2 | 50 eşzamanlı kullanıcı, 60 sn boyunca **aynı iki hesap** (B, C; 100.000'er TL) arasında karşılıklı 1 TL transfer |
+| Tutarlılık | Test sonunda tearDown grubu bakiyeleri sorgular: A = başarılı deposit × 10 TL mi? B + C = 200.000 TL mi? |
+
+### 7.1 Ölçümler
+
+| Senaryo | İstek | Kullanıcı Sayısı | Ort. Yanıt Süresi (ms) | 90p (ms) | Throughput (istek/sn) | Hata % |
+|---------|-------|------------------|------------------------|----------|-----------------------|--------|
+| S1 - Para yatırma (POST deposit) | 9.070 | 50 | 159,60 | 168,00 | 150,77 | 0,00 |
+| S1 - Bakiye sorgulama (GET) | 9.042 | 50 | 157,67 | 166,00 | 151,50 | 0,01 |
+| S2 - Transfer B → C | 8.184 | 50 | 176,05 | 205,00 | 126,10 | 4,17 |
+| S2 - Transfer C → B | 8.157 | 50 | 176,39 | 202,00 | 136,59 | 3,68 |
+| **Toplam** | **34.458** | – | **167,10** | **194,00** | **264,13** | **1,87** |
+
+> Toplam satırı, yalnızca bir kez çalışan hazırlık (hesap açma) ve tutarlılık kontrolü isteklerini de içerir. Bu isteklerin süreleri (183–1.629 ms) sunucunun ilk istekteki "ısınma" süresinden kaynaklanır ve yük ölçümüne dahil edilmez.
+JMeter İstatistik Tablosu:
+
+![JMeter İstatistik Tablosu](performans/sonuclar/jmeter_istatistik.png)
+
+JMeter Yanıt Süresi - Zaman Grafiği:
+
+![JMeter Yanıt Süresi - Zaman Grafiği](performans/sonuclar/jmeter_yanitsuresi.png)
+
+JMeter Hata Tablosu:
+![JMeter Hata Tablosu](performans/sonuclar/html-rapor_hatalar.png)
+
+### 7.2 Bakiye Tutarlılığı Kontrolü
+
+| Kontrol | Beklenen | Gerçekleşen | Sonuç |
+|---------|----------|-------------|-------|
+| S1: A hesabı bakiyesi (9.070 başarılı deposit × 10 TL) | 90.700,00 TL | 69.070,00 TL | ✘ 21.630 TL (2.163 yatırma, ≈%24) kayboldu → **H-18** |
+| S2: B + C toplamı (15.700 başarılı transfer) | 200.000,00 TL | 199.994,00 TL | ✘ 6 TL kayboldu → **H-19** |
+| S2: Geçerli transfer isteklerinin başarısı | %100 `200 OK` | 16.341 transferin 641'i (%3,92) `500 Internal Server Error` | ✘ → **H-20** |
+
+### 7.3 Yorum
+
+- **Ortalama ve 90. persentil:** S1 isteklerinde ortalama yanıt süresi ≈158–160 ms, 90. persentil ≈166–168 ms; S2 transferlerinde ortalama ≈176 ms, 90. persentil ≈202–205 ms. Yanıt süresinin büyük kısmı ağ gidiş-dönüş (HTTPS) gecikmesidir; sunucunun işlem süresi küçüktür. Transferlerde en yüksek süre 12,8–14,2 sn'ye çıkmıştır: bazı transferler aynı hesap satırlarının kilidini beklerken uzun süre takılmıştır. Bu durum 99. persentilde (≈550 ms) de görülür.
+- **Saniyedeki istek sayısı:** S1'de ≈302 istek/sn (istek türü başına ≈151), S2'de ≈263 istek/sn işlendi. 50 kullanıcı düşünme süresi olmadan istek gönderdiğinden bu değer kullanıcı sayısı ve ağ gecikmesiyle sınırlıdır; sunucu kapasitesinin sınırına ulaşıldığını göstermez. Transferin throughput'u, kilit beklemeleri nedeniyle para yatırmadan düşüktür.
+- **Hata yüzdesi:** Toplam hata oranı %1,87'dir (34.458 istekten 643'ü). S1'de para yatırmada hiç hata yoktur; bakiye sorgulamadaki tek hata bir ağ bağlantı kopmasıdır (`Connection reset`, %0,01) ve uygulama kaynaklı değildir. Hataların 641'i S2 transfer isteklerinden gelen `500 Internal Server Error` yanıtlarıdır (B → C %4,17, C → B %3,68; transferlerin toplam %3,92'si). Kalan 1 hata tutarlılık kontrolünün bakiyeleri tutarsız bulduğu için kendini bilerek başarısız işaretlemesidir. Geçerli bir transferin `500` ile reddedilmesi kabul edilemez (H-20). Ayrıca hata yüzdesi asıl sorunu göstermez: kaybolan yatırmalar (H-18) `200 OK` döndüğü için hata sayılmamıştır, yani %0 hata görünen para yatırma aslında en kritik hatayı barındırır.
+- **Darboğaz var mı?** Hız açısından belirgin bir darboğaz yok. Response Times Over Time grafiğinde yanıt süreleri test boyunca ≈150–200 ms'de yatay kalmış, yük sürdükçe artmamıştır. Tek zayıf nokta transferlerdir: aynı iki hesabı güncelleyen eşzamanlı transferler satır kilidinde birbirini bekler. Bu durum daha yüksek 90p değerine, saniyeler süren tekil beklemelere ve `500` hatalarına yol açar.
+- **Eşzamanlılık bir hataya yol açtı mı? Evet.** `AccountService.deposit/transfer` bakiyeyi kilitsiz "oku → hesapla → yaz" şeklinde günceller; satır kilidi veya `@Version` ile iyimser kilitleme yoktur. Bu nedenle eşzamanlı isteklerden biri diğerinin yazdığı bakiyeyi ezer (*lost update*). Para yatırmada `200 OK` dönen işlemlerin ≈%24'ü bakiyeye yansımadı (H-18); transferde iki hesabın toplamı korunmadı, 6 TL kayboldu (H-19, G-5). Ayrıca transferlerin %3,9'u kilit çakışması (deadlock) nedeniyle `500` döndü (H-20).
+- Bu üç hata tek istekle yapılan hiçbir testte (kara kutu, beyaz kutu, BDD, API) görünmedi; **yalnızca canlı servise eşzamanlı yük altında** ortaya çıktı.
 
 ## 8. CI/CD Pipeline
 (GitHub Actions ekran görüntüsü)
@@ -372,7 +413,10 @@ MockMvc ile yazılan JUnit entegrasyon testleri (src/test/java/tr/edu/sakarya/bi
 | H-14 | Kaynak ve hedef hesabın aynı olduğu (`source == target`) kendi kendine transfer işlemi reddedilmiyor | Karar Tablosu Testi (KT) | Orta |
 | H-15 | Günlük çekim limiti hesaplanırken tarih filtresi uygulanmıyor; önceki günlerin başarılı çekimleri de toplanıyor, limit hiç sıfırlanmıyor | Beyaz kutu (kod incelemesi) | Yüksek |
 | H-16 | Hesap numarası üretilirken benzersizlik kontrolü yapılmıyor; aynı numara iki farklı hesaba verilebiliyor | Beyaz kutu (kod incelemesi + reflection) | Yüksek |
-
+| H-17 | Olmayan hesap sorgusunda (`GET /api/accounts/{no}`) 404 yerine `200 OK` ve boş gövde dönüyor | API / Entegrasyon testi | Orta |
+| H-18 | Aynı hesaba eşzamanlı para yatırmalarda güncellemeler kayboluyor (lost update); başarılı dönen yatırmalar bakiyeye yansımıyor | Performans (JMeter, eşzamanlılık) | Kritik |
+| H-19 | Aynı iki hesap arasında eşzamanlı transferlerde iki hesabın toplam bakiyesi korunmuyor (para kayboluyor ya da yoktan oluşuyor) | Performans (JMeter, eşzamanlılık) | Kritik |
+| H-20 | Eşzamanlı geçerli transfer isteklerinin ≈%3,9'u veritabanı deadlock'u nedeniyle `500 Internal Server Error` ile başarısız oluyor | Performans (JMeter, eşzamanlılık) | Orta |
 ### Hata Ayrıntıları
 
 | Hata No | İhlal Edilen Gereksinim | Yeniden Üretme Adımları | Beklenen / Gerçekleşen | Yakalayan Test |
@@ -394,5 +438,7 @@ MockMvc ile yazılan JUnit entegrasyon testleri (src/test/java/tr/edu/sakarya/bi
 | H-15 | §3 (günlük çekim limiti), G-6, R-3.5 | 1) STANDARD hesap aç (10.000 TL).<br>2) `TransactionRepository` ile dünün tarihli 5.000 TL'lik `WITHDRAWAL / SUCCESS` kaydı ekle.<br>3) `withdraw(no, 100.0)` çağır | Beklenen: çekim kabul edilir, bakiye 9.900,00 (yalnızca bugünün çekimleri limite sayılır, önceki günler sayılmaz). Gerçekleşen: `LimitExceededException: Günlük çekim limiti aşıldı: 5000.0 TL`. `TransactionService.getDailyWithdrawalTotal` hesap, tip ve durum ile sorgular, tarih aralığı yoktur; bu yüzden hesabın tüm geçmişindeki çekimler toplanır ve bir hesap en fazla 5.000 TL (PREMIUM'da 20.000 TL) çekilebilir | `AccountServiceWhiteBoxTest.withdraw_oncekiGununCekimleri_limiteSayilmamali` |
 | H-16 | R-1.5 | 1) `AccountService` içindeki `random` alanını yansıma ile `new Random(42)` olarak kur.<br>2) `createAccount("Ali", "STANDARD", 0.0)` çağır.<br>3) `random`'ı tekrar `new Random(42)` ile kur.<br>4) `createAccount("Veli", "STANDARD", 0.0)` çağır | Beklenen: iki hesap farklı numara alır (R-1.5: "hiçbir koşulda" aynı numara verilmez). Gerçekleşen: iki hesap da aynı numarayı aldı (`6867200891`). `generateAccountNumber` üretilen numaranın var olup olmadığını denetlemiyor ve `accountNumber` sütununda `unique` kısıtı da yok. Rastgele seçim 9 milyarlık aralıkta yapıldığı için pratikte nadirdir, fakat gereksinim eşzamanlı istekler dahil hiçbir koşulda çakışmaya izin vermez | `AccountServiceWhiteBoxTest.createAccount_ayniRastgeleTohum_hesapNumarasiCakisir` |
 | H-17 | R-10.2, §7 (404) | 1) `GET /api/accounts/0000000000` (olmayan hesap numarası) | Beklenen: `404 Not Found` ve hata gövdesi. Gerçekleşen: `200 OK`, gövde boş. `AccountController.getAccount` hesabı bulamayınca `ResponseEntity.ok(null)` döndürüyor; servis katmanındaki istisna (`AccountNotFoundException`) hiç fırlatılmıyor. Hata yalnızca HTTP katmanında görünür, servis testleri yakalayamaz | `AccountControllerIntegrationTest.getAccount_bulunamayan_404Donmeli`; Postman `API-05` |
-
+| H-18 | R-2.5, R-2.6 | 1) Canlı serviste hesap A aç (0 TL).<br>2) JMeter ile 50 eşzamanlı kullanıcı 60 sn boyunca `POST /api/accounts/A/deposit {"amount":10}` göndersin.<br>3) `GET /api/accounts/A` ile bakiyeyi sorgula | Beklenen: bakiye = başarılı deposit sayısı × 10 = 9.070 × 10 = 90.700 TL. Gerçekleşen: 69.070 TL; 2.163 yatırma (≈%24) `200 OK` ve `SUCCESS` kaydıyla onaylandığı hâlde bakiyeye yansımadı. `deposit` bakiyeyi kilitsiz "oku-hesapla-yaz" ile güncelliyor (`@Version`/satır kilidi yok) | `performans/bankaccount-yuk-testi.jmx` → Senaryo 1 + "Sonuç - bakiye tutarlılık kontrolü" |
+| H-19 | G-5, R-4.6 | 1) Canlı serviste B ve C hesaplarını 100.000'er TL ile aç.<br>2) JMeter ile 50 eşzamanlı kullanıcı 60 sn boyunca B → C ve C → B 1 TL transfer yapsın.<br>3) İki hesabın bakiyesini sorgula | Beklenen: B + C = 200.000 TL (transfer toplam parayı değiştirmez). Gerçekleşen: B = 99.969, C = 100.025, toplam 199.994 TL (−6 TL). Eşzamanlı transferler birbirinin bakiye güncellemesini eziyor; farkın yönü ve miktarı her çalıştırmada değişiyor (önceki bir çalıştırmada +9 TL) | `performans/bankaccount-yuk-testi.jmx` → Senaryo 2 + "Sonuç - bakiye tutarlılık kontrolü" |
+| H-20 | §7 (500 yalnızca beklenmeyen hata), R-4.6 | H-19 ile aynı adımlar; yanıt kodlarını incele | Beklenen: geçerli (yeterli bakiyeli, ACTIVE hesaplar arası) transferler `200 OK` döner. Gerçekleşen: 16.341 transferin 641'i (%3,92) `500 Internal Server Error`; bazı transferler 12–14 sn kilit bekledi. Yerel çalıştırmada sunucu logunda nedeni görüldü: `CannotAcquireLockException: Deadlock detected ... "ACCOUNTS"` (hesaplar ters sırada kilitleniyor, yeniden deneme yok) | `performans/bankaccount-yuk-testi.jmx` → "S2 - Transfer B -> C / C -> B" (yanıt kodu 200 doğrulaması) |
 ## 10. Sonuç ve Değerlendirme
