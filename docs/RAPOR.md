@@ -389,7 +389,24 @@ JMeter Hata Tablosu:
 - Bu üç hata tek istekle yapılan hiçbir testte (kara kutu, beyaz kutu, BDD, API) görünmedi; **yalnızca canlı servise eşzamanlı yük altında** ortaya çıktı.
 
 ## 8. CI/CD Pipeline
-(GitHub Actions ekran görüntüsü)
+Pipeline, şablon repoyla gelen `.github/workflows/ci.yml` dosyasıyla GitHub Actions üzerinde çalışır.
+Dosyadaki adımlar silinmemiş ve devre dışı bırakılmamıştır. `main` ve `develop` dallarına yapılan her
+push'ta ve bu dallara açılan pull request'lerde otomatik çalışır. README'de pipeline durum rozeti bulunur.
+
+Pipeline çalışması:
+
+![GitHub Actions pipeline çalışması](img/ci_pipeline.png)
+
+Summary sayfasındaki @hata özeti:
+
+![Actions Summary @hata özeti](img/ci_hata_ozeti.png)
+
+- Hatayı yakalayan testler Bölüm 4'teki kurala göre `@Tag("hata")` / `@hata` ile etiketlendiği için kasıtlı
+  hatalar pipeline'ı kırmızıya çevirmez; buna karşın kaç hatanın yakalandığı Summary sayfasında görünür.
+- @hata testlerinin hepsinin kırmızı olması, her birinin gerçekten bir kasıtlı hatayı yakaladığını gösterir.
+  "Geçen" sayısı 0'dan büyük olsaydı, o testin hatayı artık yakalamadığı ya da yanlış etiketlendiği anlamına gelirdi.
+- Push etmeden önce yerelde `mvn checkstyle:check` ve `mvn test -DexcludedGroups=hata` çalıştırılarak
+  pipeline'ın kırmızıya dönmesi önlenmiştir.
 
 ---
 
