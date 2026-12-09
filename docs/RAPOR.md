@@ -464,3 +464,115 @@ Summary sayfasındaki @hata özeti:
 | H-22 | R-3.5, Bölüm 3 | 1) Canlı serviste STANDARD hesap aç (20.000 TL).<br>2) Aynı anda 20 adet `POST /api/accounts/{no}/withdraw {"amount":500}` gönder.<br>3) İşlem geçmişinde `WITHDRAWAL/SUCCESS` kayıtlarını say | Beklenen: aynı gün en fazla 5.000 TL çekilir (10 çekim başarılı, 10 çekim 422). Gerçekleşen: 14 çekim başarılı (7.000 TL, 14 `SUCCESS` kaydı), yalnızca 6'sı reddedildi; son bakiye 19.000 TL. Her istek günlük toplamı diğerleri kaydedilmeden okuduğu için limit kontrolünü birlikte geçiyor. Sıralı çekimlerde limit doğru çalışıyor (CK-24 … CK-26) | `docs/canli_servis_kabul/CanliEszamanlilikKesif.java` → E-2 (`sonuclar/eszamanlilik-kesif.txt`) |
 
 ## 10. Sonuç ve Değerlendirme
+
+## KISIM 2 — Selenium + Cucumber (Web Otomasyonu)
+
+**Kısım 2 Repo URL:** https://github.com/Safiyeakc/bil002-kisim2-selenium-cucumber
+
+### K2.1 Seçilen Uygulama
+
+- **Site / uygulama:** https://automationexercise.com (otomasyon pratiği için hazırlanmış e-ticaret deneme sitesi)
+- **Neden seçildi:**
+  - Herkese açık, ücretsiz ve otomasyon pratiği için hazırlanmış bir site. CAPTCHA, SMS/2FA ya da gerçek ödeme gerektirmiyor.
+  - Giriş/kayıt, ürün listeleme, arama, ürün detayı ve sepet gibi birbirinden farklı sayfaları olduğu için gerçekçi bir alışveriş akışı uçtan uca test edilebiliyor.
+  - Sitenin herkese açık bir API'si var (`/api/createAccount`, `/api/deleteAccount`). Gerçek kişisel hesap kullanmamak için testler başlarken bu API ile sahte bir test hesabı (`bil002.ui.<zaman>@example.com`) açılıyor ve testler bitince siliniyor. Her çalıştırma temiz bir hesapla başlıyor.
+- **Test edilen akışlar (en az 2):**
+  1. **Giriş / kayıt sayfası (`/login`):** başarılı giriş, hatalı bilgilerle giriş, çıkış, kayıtlı e-postayla yeniden kayıt
+  2. **Ürünler sayfası (`/products`) ve ürün detay sayfası (`/product_details/{id}`):** ürün arama, sonuçsuz arama, ürün adı ve fiyatı
+  3. **Sepet (`/view_cart`):** seçilen adette ürün ekleme, tutar hesabı, sepetten silme
+
+### K2.2 Senaryo Tablosu
+
+| Feature Dosyası | Senaryo Sayısı | Pozitif/Negatif | Scenario Outline? | Kısa Açıklama |
+|---|---|---|---|---|
+| `giris.feature` | 5 senaryo (7 çalıştırma) | 2 pozitif, 3 negatif | Evet: "Sistemde olmayan bilgilerle giriş reddedilir" (3 Examples satırı) | Doğru bilgilerle giriş ve "Logged in as" kontrolü (P); kayıtlı kullanıcı yanlış şifre (N); sistemde olmayan e-posta/şifre (N, Outline); çıkış yapınca giriş sayfasına dönme (P); kayıtlı e-postayla yeniden kayıtta "Email Address already exist!" uyarısı (N) |
+| `urun_arama.feature` | 3 senaryo (5 çalıştırma) | 2 pozitif, 1 negatif | Evet: "Var olan bir ürün türü arandığında ilgili ürünler listelenir" (Top / Jeans / Dress) | Aranan kelimenin ürün adlarında geçtiğinin kontrolü (P, Outline); sitede olmayan ürün arandığında hiç ürün listelenmemesi (N); ürün detay sayfasında ad ve fiyat kontrolü (P) |
+| `sepet.feature` | 2 senaryo (4 çalıştırma) | 2 pozitif | Evet: "Seçilen adette ürün sepete eklenir ve tutar doğru hesaplanır" (1, 3 ve 4 adet) | Sepetteki ürün adı, adet ve toplam = birim fiyat × adet kontrolü (P, Outline); ürün silinince sepetin boş olması ve "Cart is empty!" mesajı (P) |
+| **Toplam** | **10 senaryo (16 çalıştırma)** | **6 pozitif, 4 negatif** | **3 Scenario Outline** | Senaryolar `# language: tr` ile Türkçe Gherkin olarak yazıldı. Her senaryoda en az bir doğrulama (assertion) var. |
+
+### K2.3 Page Object Model Yapısı
+
+| Page Sınıfı | Sorumluluğu (hangi sayfa/eleman) |
+|---|---|
+| `BasePage` | Tüm sayfaların ortak atası. `WebDriverWait` yardımcıları (`gorunurOlana`, `tikla`, `yaz`, `metniAl`), sitenin yoğunluk sayfasına karşı bekleme (`yogunlukGecenekadarBekle`, `sayfayiAc`) ve her sayfada bulunan üst menü eylemleri ("Logged in as" yazısı, çıkış). |
+| `LoginPage` | `/login` sayfası: giriş formu (e-posta, şifre, Login butonu, hata mesajı) ve yeni kayıt formu (ad, e-posta, Signup butonu, hata mesajı). |
+| `ProductsPage` | `/products` sayfası: arama kutusu ve butonu, sayfa başlığı ("All Products" / "Searched Products"), listelenen ürün adları. |
+| `ProductDetailPage` | `/product_details/{id}` sayfası: ürün adı, fiyatı, adet kutusu, "Add to cart" butonu, "Added!" penceresi ve "View Cart" linki. |
+| `CartPage` | `/view_cart` sayfası: sepet tablosundaki ürün adı, adet, satır toplamı, silme (X) butonu ve "Cart is empty!" mesajı. |
+
+Yardımcı sınıflar:
+
+| Sınıf | Görevi |
+|---|---|
+| `Fiyat` (pages) | "Rs. 1500" biçimindeki fiyat metnini sayıya çevirir. |
+| `DriverManager` (support) | Chrome'u ayarlarıyla açar/kapatır; headless modu `-Pheadless` / `-Dheadless=true` ile açar. |
+| `Hooks` (support) | `@BeforeAll` test hesabını açar, `@Before` tarayıcıyı başlatır, `@After` başarısız senaryoda ekran görüntüsü alıp tarayıcıyı kapatır, `@AfterAll` test hesabını siler. |
+| `TestKullanicisi` (support) | Sahte test hesabının bilgileri; sitenin API'siyle hesabı açar ve siler. |
+
+Adım tanımları (`GirisSteps`, `UrunSteps`, `SepetSteps`) yalnızca page sınıflarının metotlarını çağırır. İçlerinde `By`, `findElement` ya da locator yoktur. Bütün locator'lar page sınıflarında `private final By` alanları olarak tutulur.
+
+### K2.4 Bekleme (Wait) Stratejisi
+
+- Projede **hiç `Thread.sleep` yok**. Bütün beklemeler `WebDriverWait` + `ExpectedConditions` ile yapılıyor (üst sınır 10 sn). Hepsi `BasePage`'deki yardımcı metotlarda toplandı, böylece page sınıfları bekleme kodunu tekrar etmiyor.
+
+| Nerede | Kullanılan koşul | Neden |
+|---|---|---|
+| Her alana yazma ve metin okuma (`yaz`, `metniAl`) | `visibilityOfElementLocated` | Eleman görünür olmadan yazmamak/okumamak için |
+| Her tıklama (`tikla`) | `elementToBeClickable` | Görünür ama henüz tıklanamaz (animasyon, örtüşme) durumlarına karşı |
+| Arama sonrası (`ProductsPage.ara`) | `urlContains("search=")` + `textToBePresentInElementLocated(başlık, "SEARCHED")` | Eski sayfanın sonuçlarını okumamak için yeni sayfanın gelmesini bekler |
+| Sepete ekleme (`ProductDetailPage.sepeteEkle`) | `visibilityOfElementLocated(#cartModal)` | Ekleme AJAX ile yapılıyor; "Added!" penceresi, işlemin bittiğinin işareti |
+| Sepet sayfası ve çıkış | `urlContains("/view_cart")`, `urlContains("/login")` | Sayfa geçişinin tamamlandığını doğrulamak için |
+| Sepetten silme (`CartPage.ilkUrunuSil`) | `invisibilityOfElementLocated(ürün satırı)` | Satır sayfa yenilenmeden (AJAX) kaldırılıyor; kaybolmasını bekler |
+| Sayfa açılışları (`sayfayiAc`, `yogunlukGecenekadarBekle`) | Özel koşullu `WebDriverWait`, 3 sn aralıkla yoklama (polling), en fazla 45 sn | Site geçici bir yoğunluk uyarısı döndürürse sayfayı yenileyip hazır olmasını bekler (bkz. K2.5) |
+
+- Ek olarak Chrome `PageLoadStrategy.EAGER` ile çalışıyor: DOM hazır olunca devam ediliyor, reklam ve görsellerin yüklenmesi beklenmiyor.
+
+### K2.5 Karşılaşılan Sorunlar ve Çözümler
+
+| # | Sorun | Çözüm |
+|---|---|---|
+| 1 | **Sitede demo hesap yok.** PDF gerçek kişisel hesap kullanmamamızı istiyor; elle açılan bir hesap da zamanla silinebilir. | Sitenin herkese açık API'si (`/api/createAccount`, `/api/deleteAccount`) ile `@BeforeAll` kancasında `example.com` uzantılı sahte bir hesap açılıyor, `@AfterAll` kancasında siliniyor. Her çalıştırma benzersiz ve temiz bir hesapla başlıyor. |
+| 2 | **Reklamlar ve çerez (consent) pencereleri.** Site Google reklamları gösteriyor; bu pencereler tıklamaları engelleyip testleri kırılgan yapabiliyor. | Chrome `--host-resolver-rules` ayarıyla reklam ve çerez sunucularının adresleri engellendi; bu pencereler hiç yüklenmiyor. |
+| 3 | **Chrome'un "şifre kaydedilsin mi / şifreniz sızdırıldı" pencereleri** giriş sonrası ekranı kapatabiliyor. | `ChromeOptions` tercihleriyle şifre yöneticisi ve sızıntı uyarısı kapatıldı, tarayıcı gizli (incognito) modda açılıyor. |
+| 4 | **Dinamik (AJAX) işlemler:** Sepete ekleme ve sepetten silme sayfa yenilenmeden yapılıyor. Sabit bekleme kullanılsa testler ya yavaş ya da kırılgan olurdu. | Eklemede "Added!" penceresinin görünmesi, silmede satırın kaybolması `WebDriverWait` ile bekleniyor. Silmenin kalıcı olduğunu görmek için sayfa yenilenip "Cart is empty!" mesajı doğrulanıyor. |
+| 5 | **Büyük/küçük harf farkı:** "Searched Products" başlığı sayfada CSS ile büyük harfe çevriliyor; Selenium metni "SEARCHED PRODUCTS" olarak okuyor. | Karşılaştırma `toUpperCase(Locale.ROOT)` ile yapıldı; ürün adı aramaları da büyük/küçük harfe duyarsız kontrol ediliyor. |
+| 6 | **Sitenin zaman zaman yavaşlaması:** Ücretsiz ve çok kullanılan bir deneme sitesi olduğu için bazen sayfa yerine geçici bir yoğunluk uyarısı dönebiliyor ya da sepete ekleme isteği cevapsız kalabiliyor; bu da zaman aşımı hatalarına yol açabilir. | `BasePage`'e `yogunlukGecenekadarBekle` eklendi: sayfa açıldıktan sonra yoğunluk uyarısı varsa sayfa yenilenip `WebDriverWait`'in yoklama mekanizmasıyla (3 sn aralık, en fazla 45 sn) beklenir. Sepete eklemede "Added!" penceresi açılmazsa sayfa yenilenip en fazla 3 kez yeniden denenir. Böylece testler hem yerelde hem GitHub Actions'ta kararlı çalışır. |
+| 7 | **Windows konsolunda Türkçe karakterler** bozuk görünüyordu. | `pom.xml`'de surefire'a `-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8` verildi. |
+
+> Saygılı otomasyon: Her senaryo yalnızca birkaç sayfa açıyor, döngüyle istek atılmıyor. Yoğunluk durumundaki yeniden deneme de sınırlı (3 sn aralıkla, en fazla 45 sn / 3 deneme).
+
+### K2.6 Çalıştırma Sonucu
+
+**Ortam:** Windows 11, Java 17.0.21, Maven, Google Chrome, Selenium 4.54.0, Cucumber-JVM 7.34.9, JUnit 5 (JUnit Platform Suite)
+
+**Çalıştırma komutları:**
+
+```bash
+mvn test                 # Chrome görünür açılır
+mvn test -Pheadless      # Chrome penceresiz (arka planda) çalışır
+```
+
+**Sonuç:** 3 feature, 10 senaryo, 16 çalıştırma, **16/16 geçti** (Cucumber HTML raporu: `%100 (16 / 16) passed`, süre ≈ 1 dk 54 sn).
+
+![Cucumber HTML raporu — 16/16 geçti](img/k2_cucumber_rapor.png)
+
+#### Öneri maddeleri (bonus)
+
+| Öneri | Durum | Nasıl |
+|---|---|---|
+| Başarısız senaryoda ekran görüntüsü | ✅ | `Hooks` sınıfındaki `@After` kancası, senaryo başarısızsa ekranın görüntüsünü `target/screenshots/` altına PNG olarak kaydediyor ve Cucumber HTML raporuna ekliyor. Örnek: `docs/img/hata_ekran_goruntusu.png`. |
+| Headless modun parametreyle açılıp kapanması | ✅ | `pom.xml`'de `headless` özelliği ve `headless` profili: `mvn test -Pheadless` veya `mvn test -Dheadless=true` |
+| GitHub Actions ile otomatik test | ✅ | `.github/workflows/ui-tests.yml`: her `main` push'unda ve PR'da Ubuntu + Java 17 + headless Chrome ile `mvn test -Pheadless`. Cucumber raporu ve varsa hata ekran görüntüleri artifact olarak saklanıyor. README'de durum rozeti var. |
+| Cucumber HTML raporu | ✅ | Koşucuya `html:target/cucumber.html` eklendi; örnek rapor repoda `docs/cucumber.html` |
+
+Ekran görüntüsü özelliğinin kanıtı. `Blue Top` yerine bilerek `Red Top` beklenen kasıtlı hatalı çalıştırma (sonra geri alındı):
+
+![Kasıtlı hata — HTML raporda hata mesajı](img/k2_hata_raporu.png)
+
+![Hata anında otomatik alınan ekran görüntüsü](img/k2_hata_ekrani.png)
+
+GitHub README rozeti:
+
+
+
+![README — UI Testleri rozeti (passing)](img/k2_readme_rozet.png)
