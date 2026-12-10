@@ -3,10 +3,10 @@
 **Öğrenci Adı:** Safiye Akçay
 **Öğrenci No:** 24010903080
 **Tarih:** 05.12.2026
-**Repo URL:** https://github.com/Safiyeakc/bankaccount-24010903080-.git
-
+**Kısım 1 Repo URL (BankAccount):** https://github.com/Safiyeakc/bankaccount-24010903080-
+**Kısım 2 Repo URL (Selenium + Cucumber):** https://github.com/Safiyeakc/bil002-kisim2-selenium-cucumber
 ---
-
+# KISIM 1 — BankAccount API Testleri
 ## 1. Statik Test Sonuçları
 (SonarQube / Checkstyle bulguları)
 
@@ -333,8 +333,7 @@ MockMvc ile yazılan JUnit entegrasyon testleri (src/test/java/tr/edu/sakarya/bi
 > Not:API-05, canlı serviste de aynı sonucu verir (aynı kod). 
 > 
 > Ekran Görüntüsü:
-![Postman Collection Runner Sonuçları](docs/img/postman_runner_hata.png)
-
+![Postman Collection Runner Sonuçları](img/postman_runner_hata.png)
 ---
 
 
@@ -362,14 +361,15 @@ MockMvc ile yazılan JUnit entegrasyon testleri (src/test/java/tr/edu/sakarya/bi
 > Toplam satırı, yalnızca bir kez çalışan hazırlık (hesap açma) ve tutarlılık kontrolü isteklerini de içerir. Bu isteklerin süreleri (183–1.629 ms) sunucunun ilk istekteki "ısınma" süresinden kaynaklanır ve yük ölçümüne dahil edilmez.
 JMeter İstatistik Tablosu:
 
-![JMeter İstatistik Tablosu](performans/sonuclar/jmeter_istatistik.png)
+![JMeter İstatistik Tablosu](../performans/sonuclar/jmeter_istatistik.png)
+
 
 JMeter Yanıt Süresi - Zaman Grafiği:
 
-![JMeter Yanıt Süresi - Zaman Grafiği](performans/sonuclar/jmeter_yanitsuresi.png)
+![JMeter Yanıt Süresi - Zaman Grafiği](../performans/sonuclar/jmeter_yanitsuresi.png)
 
 JMeter Hata Tablosu:
-![JMeter Hata Tablosu](performans/sonuclar/html-rapor_hatalar.png)
+![JMeter Hata Tablosu](../performans/sonuclar/html-rapor_hatalar.png)
 
 ### 7.2 Bakiye Tutarlılığı Kontrolü
 
@@ -464,6 +464,37 @@ Summary sayfasındaki @hata özeti:
 | H-22 | R-3.5, Bölüm 3 | 1) Canlı serviste STANDARD hesap aç (20.000 TL).<br>2) Aynı anda 20 adet `POST /api/accounts/{no}/withdraw {"amount":500}` gönder.<br>3) İşlem geçmişinde `WITHDRAWAL/SUCCESS` kayıtlarını say | Beklenen: aynı gün en fazla 5.000 TL çekilir (10 çekim başarılı, 10 çekim 422). Gerçekleşen: 14 çekim başarılı (7.000 TL, 14 `SUCCESS` kaydı), yalnızca 6'sı reddedildi; son bakiye 19.000 TL. Her istek günlük toplamı diğerleri kaydedilmeden okuduğu için limit kontrolünü birlikte geçiyor. Sıralı çekimlerde limit doğru çalışıyor (CK-24 … CK-26) | `docs/canli_servis_kabul/CanliEszamanlilikKesif.java` → E-2 (`sonuclar/eszamanlilik-kesif.txt`) |
 
 ## 10. Sonuç ve Değerlendirme
+
+Toplam **22 hata** raporlandı: 7 Kritik (H-04, H-09, H-10, H-13, H-18, H-19, H-21), 7 Yüksek (H-01, H-02, H-08, H-12, H-15, H-16, H-22), 6 Orta (H-03, H-06, H-07, H-14, H-17, H-20), 2 Düşük (H-05, H-11). Kısım 1 test paketinde 295 test çalışır (JUnit 193 + Cucumber 102 örnek, şablondaki örnek feature dahil); 237'si `hata` etiketi olmadan geçiyor, `@hata` etiketli 58 testin 58'i de bir kasıtlı hatayı yakalıyor.
+
+### 10.1 Hangi teknik hangi tür hatayı buldu?
+
+| Teknik | Bulunan hatalar | Hata türü |
+|--------|-----------------|-----------|
+| Denklik sınıfı bölümleme (EP) | H-01, H-02, H-03, H-04, H-05 | Geçersiz sınıfın kabul edilmesi, eksik durum kontrolü, yanlış hata kodu, hesaplama ve kayıt eksikleri |
+| Sınır değer analizi (BVA) | H-06, H-07, H-08 | Kapsayıcı sınırda `>=` / `>` karışıklığı, alt sınırın altındaki değerin kabul edilmesi |
+| Durum geçiş testi | H-09, H-10, H-11 | Yasak durum geçişlerine izin verilmesi |
+| Karar tablosu | H-12, H-13, H-14 | Koşul kombinasyonlarında eksik kontrol (hedef hesap durumu, aynı hesap) |
+| Beyaz kutu (kod incelemesi + test) | H-15, H-16 | Zamana bağlı kural (tarih filtresi) ve rastgeleliğe bağlı benzersizlik hatası |
+| BDD / Cucumber | H-01 … H-15 yeniden doğrulandı | Yeni hata bulmadı; kuralları iş diliyle ikinci kez kanıtladı |
+| API / Entegrasyon (MockMvc, Postman) | H-17 | HTTP katmanında yanlış durum kodu |
+| Performans (JMeter, canlı servis) | H-18, H-19, H-20 | Eşzamanlılıkta kaybolan güncelleme, atomiklik ihlali, deadlock kaynaklı 500 |
+| Canlı servis keşif testi | H-21, H-22 | Eşzamanlı isteklerde bakiye ve günlük limit kontrolünün aşılması |
+| Statik analiz (Checkstyle) | – | Stil ihlali yok; manuel kod incelemesi beyaz kutu testlerine yön verdi (Bölüm 1) |
+
+### 10.2 Yalnızca belirli bir teknikle bulunabilen hatalar
+
+- **H-15 ve H-16 yalnızca beyaz kutu bakış açısıyla** bulunabildi. Bir gün beklemek mümkün olmadığı için önceki günün çekimi depoya elle eklendi; aynı numaranın üretilmesi için `Random` başlangıç değeri yansıma ile sabitlendi. Kara kutu testleri bu durumları oluşturamaz.
+- **H-17 yalnızca HTTP katmanında** görünür: servis metodu doğru istisnayı fırlatır, hatayı controller'daki `ResponseEntity.ok(null)` üretir. Servis katmanını test eden kara/beyaz kutu testleri bu hatayı göremez.
+- **H-18 … H-22 yalnızca canlı servise eşzamanlı yük altında** ortaya çıktı. Aynı istekler sırayla gönderildiğinde bakiye ve limit kontrolleri doğru çalışıyor (CK-22, CK-24 … CK-26). Kök neden, bakiyenin kilitsiz "oku → kontrol et → yaz" ile güncellenmesidir.
+
+### 10.3 Projeye yeniden başlasaydım neyi farklı yapardım?
+
+- Eşzamanlılık testlerini en sona bırakmaz, ilk haftadan itibaren canlı servise karşı küçük ölçekli (20 istek) denemeler yapardım; en kritik hatalar bu testlerle bulundu.
+- Her negatif testte bakiye ve durumun değişmediğini (G-4) ve `FAILED` kaydının oluştuğunu (R-2.7, R-3.8) baştan birlikte doğrulayan ortak bir yardımcı metot yazardım.
+- Test ID ↔ test metodu eşleşmesini rapordan değil koddan (`@DisplayName`) üretirdim; böylece rapor ile kod arasında tutarsızlık oluşmazdı.
+- Kapsama raporunu (JaCoCo) her bölümün sonunda değil, teslimden önceki son commit'te yeniden üretmeyi kontrol listesine eklerdim.
+
 
 ## KISIM 2 — Selenium + Cucumber (Web Otomasyonu)
 
