@@ -13,8 +13,12 @@
 | # | Araç | Dosya:Satır | Kural / Bulgu | Önem | Yorum |
 |---|------|-------------|---------------|------|-------|
 | 1 | Checkstyle | Proje geneli | `mvn checkstyle:check` çalıştırıldı, stil/format ihlali bulunmadı (`BUILD SUCCESS`). | Bilgi | Mevcut kaynak ve test dosyaları proje Checkstyle kurallarına uygundur. |
-
-
+| 2 | SonarQube | `AccountService.java:200` | `java:S1172` — Kullanılmayan metot parametresi `target` (`validateTransferParties(Account source, Account target)`) | Orta | **Gereksinim ihlalinin belirtisi.** `target` parametresi alınıyor ama hiç denetlenmiyor: hedef hesabın durumu ve kaynak = hedef koşulu kontrol edilmiyor (R-4.3, R-4.4). Testlerle doğrulandı → **H-12, H-13, H-14** |
+| 3 | SonarQube | `TransactionService.java:29` | `java:S6213` — Metot adı `record`, Java 16+ kısıtlı tanımlayıcısıyla aynı | Düşük | Bakım/okunabilirlik bulgusu; derlemeyi ve davranışı etkilemiyor, gereksinim ihlali değil |
+| 4 | SonarQube | `Account.java:56` | `java:S8688` — `LocalDateTime.now()` saat dilimi (`ZoneId`/`Clock`) belirtilmeden çağrılıyor | Bilgi | Zaman damgası sunucunun varsayılan saat dilimine bağlı. G-6 "gün"ü zaten sunucu yerel saatine göre tanımladığı için ihlal değil; ancak `Clock` enjekte edilmemesi zamana bağlı kuralların (günlük limit) test edilmesini zorlaştırıyor |
+| 5 | SonarQube | `Account.java:63` | `java:S8688` — `updatedAt = LocalDateTime.now()` saat dilimi belirtilmeden | Bilgi | Satır 4 ile aynı gerekçe |
+| 6 | SonarQube | `Transaction.java:59` | `java:S8688` — İşlem `timestamp`'i `LocalDateTime.now()` ile saat dilimi belirtilmeden atanıyor | Bilgi | Günlük çekim limiti bu zaman damgasına göre hesaplandığından test edilebilirliği etkiler (bkz. H-15 bağlamı); tek başına gereksinim ihlali değil |
+| 7 | SonarQube | `GlobalExceptionHandler.java:71` | `java:S8688` — Hata yanıtındaki `timestamp` saat dilimi belirtilmeden üretiliyor | Bilgi | Yalnızca hata gövdesindeki zaman alanını etkiler; §7 formatına uygun |
 ---
 
 ## 2. Kara Kutu Test Vakaları
